@@ -33,6 +33,7 @@ class MainActivity : Activity() {
     private lateinit var passwordInput: EditText
     private lateinit var channelList: ListView
     private lateinit var status: TextView
+    private lateinit var serverCheckStatus: TextView
     private val channels = mutableListOf<Channel>()
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -76,6 +77,30 @@ class MainActivity : Activity() {
         usernameInput = field("اسم المستخدم")
         passwordInput = field("كلمة المرور", secret = true)
         playlistInput = field("أو رابط قائمة M3U المصرّح بها")
+        serverCheckStatus = TextView(this).apply {
+            text = "لم يتم فحص السيرفر بعد"
+            setTextColor(Color.LTGRAY)
+            textSize = 13f
+            setPadding(4, 2, 4, 6)
+        }
+        val serverRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val checkServerButton = Button(this).apply {
+            text = "🔍 فحص"
+            setOnClickListener {
+                checkXtreamServer(
+                    serverInput.text.toString().trim(),
+                    usernameInput.text.toString().trim(),
+                    passwordInput.text.toString()
+                )
+            }
+        }
+        serverRow.addView(serverInput, LinearLayout.LayoutParams(0, dp(46), 1f))
+        serverRow.addView(checkServerButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(46)
+        ))
         val xtreamButton = Button(this).apply {
             text = "دخول Xtream Codes"
             setOnClickListener {
@@ -104,7 +129,8 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(28, 34, 44))
         }
         root.addView(heading)
-        root.addView(serverInput, LinearLayout.LayoutParams(-1, dp(46)))
+        root.addView(serverRow)
+        root.addView(serverCheckStatus)
         root.addView(usernameInput, LinearLayout.LayoutParams(-1, dp(46)))
         root.addView(passwordInput, LinearLayout.LayoutParams(-1, dp(46)))
         root.addView(xtreamButton)
@@ -114,6 +140,61 @@ class MainActivity : Activity() {
         root.addView(playerView)
         root.addView(channelList, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun checkXtreamServer(server: String, username: String, password: String) {
+        if (server.isBlank() || username.isBlank() || password.isBlank()) {
+            serverCheckStatus.text = "أدخل رابط السيرفر وبيانات الدخول أولاً."
+            serverCheckStatus.setTextColor(Color.RED)
+            return
+        }
+        if (!server.startsWith("https://") && !server.startsWith("http://")) {
+            serverCheckStatus.text = "رابط السيرفر غير صحيح."
+            serverCheckStatus.setTextColor(Color.RED)
+            return
+        }
+        serverCheckStatus.text = "جارٍ فحص السيرفر..."
+        serverCheckStatus.setTextColor(Color.YELLOW)
+        executor.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                val base = server.trimEnd('/')
+                val user = URLEncoder.encode(username, "UTF-8")
+                val pass = URLEncoder.encode(password, "UTF-8")
+                val apiUrl = "$base/player_api.php?username=$user&password=$pass"
+                connection = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10000
+                    readTimeout = 12000
+                    requestMethod = "GET"
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "IPTVFinder/1.0")
+                }
+                if (connection.responseCode !in 200..299) {
+                    throw IllegalStateException("رمز الاستجابة: ${connection.responseCode}")
+                }
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                val json = org.json.JSONObject(body)
+                val userInfo = json.optJSONObject("user_info")
+                val serverInfo = json.optJSONObject("server_info")
+                if (userInfo == null && serverInfo == null) {
+                    throw IllegalStateException("استجابة API غير معروفة")
+                }
+                if (userInfo != null && userInfo.has("auth") && userInfo.optInt("auth", 0) != 1) {
+                    throw IllegalStateException("بيانات الدخول غير صالحة")
+                }
+                runOnUiThread {
+                    serverCheckStatus.text = "✓ السيرفر يعمل وبيانات الدخول مقبولة"
+                    serverCheckStatus.setTextColor(Color.rgb(70, 220, 110))
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    serverCheckStatus.text = "✗ السيرفر لا يعمل أو بيانات الدخول غير صحيحة"
+                    serverCheckStatus.setTextColor(Color.rgb(255, 90, 90))
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }
     }
 
     private fun loadXtream(server: String, username: String, password: String) {
