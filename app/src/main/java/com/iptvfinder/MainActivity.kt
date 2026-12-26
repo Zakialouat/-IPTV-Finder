@@ -7,6 +7,8 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import org.json.JSONArray
@@ -51,7 +53,22 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         loadSavedXtreamSources()
         buildScreen()
-        player = ExoPlayer.Builder(this).build().also { playerView.player = it }
+        player = ExoPlayer.Builder(this).build().also { exoPlayer ->
+            playerView.player = exoPlayer
+            exoPlayer.addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    runOnUiThread {
+                        status.text = "تعذر تشغيل هذه القناة: ${error.errorCodeName}. جرّب قناة أخرى أو تحقق من رابط البث."
+                    }
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY) {
+                        runOnUiThread { status.text = "✓ القناة جاهزة للتشغيل." }
+                    }
+                }
+            })
+        }
         // Load the publicly documented Nexonic Xtream source automatically on launch.
         serverInput.setText(DEFAULT_XTREAM_SERVER)
         usernameInput.setText(DEFAULT_XTREAM_USERNAME)
@@ -411,11 +428,25 @@ class MainActivity : Activity() {
     }
 
     private fun playChannel(channel: Channel) {
-        status.text = "تشغيل: ${channel.name}"
-        player?.apply {
-            setMediaItem(MediaItem.fromUri(channel.url))
-            prepare()
-            play()
+        status.text = "جارٍ تشغيل: ${channel.name}"
+        try {
+            val uri = android.net.Uri.parse(channel.url)
+            if (uri.scheme != "http" && uri.scheme != "https") {
+                status.text = "رابط القناة غير صالح."
+                return
+            }
+            val exoPlayer = player
+            if (exoPlayer == null) {
+                status.text = "مشغّل الفيديو غير جاهز. أعد فتح التطبيق."
+                return
+            }
+            exoPlayer.stop()
+            exoPlayer.clearMediaItems()
+            exoPlayer.setMediaItem(MediaItem.fromUri(uri))
+            exoPlayer.prepare()
+            exoPlayer.playWhenReady = true
+        } catch (e: Exception) {
+            status.text = "حدث خطأ أثناء تشغيل القناة: ${e.localizedMessage ?: "رابط غير صالح"}"
         }
     }
 
