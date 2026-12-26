@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private val channels = mutableListOf<Channel>()
     private var currentSourceIndex = 0
     private val savedXtreamSources = mutableListOf<XtreamSource>()
+    private val xtreamSourceUrls = mutableListOf<String>()
     private var currentXtreamIndex = -1
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -147,11 +148,25 @@ class MainActivity : Activity() {
             text = "🔄 سيرفر محفوظ"
             setOnClickListener { switchNextXtreamSource() }
         }
+        val manageSourcesButton = Button(this).apply {
+            text = "➕ مصادر الجلب"
+            setOnClickListener { addXtreamSourceUrl() }
+        }
+        val fetchSourcesButton = Button(this).apply {
+            text = "📥 جلب السيرفرات"
+            setOnClickListener { fetchXtreamSources() }
+        }
         val xtreamSourceRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(saveXtreamButton, LinearLayout.LayoutParams(0, dp(48), 1f))
             addView(switchXtreamButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
+        val fetchSourceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(manageSourcesButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(fetchSourcesButton, LinearLayout.LayoutParams(0, dp(48), 1f))
         }
         val m3uButton = Button(this).apply {
             text = "تحديث القنوات المفتوحة"
@@ -193,6 +208,7 @@ class MainActivity : Activity() {
         root.addView(passwordInput, LinearLayout.LayoutParams(-1, dp(46)))
         root.addView(xtreamButton)
         root.addView(xtreamSourceRow)
+        root.addView(fetchSourceRow)
         root.addView(playlistInput, LinearLayout.LayoutParams(-1, dp(46)))
         root.addView(sourceRow)
         root.addView(status)
@@ -202,7 +218,146 @@ class MainActivity : Activity() {
     }
 
 
+    private fun addXtreamSourceUrl() {
+        val input = EditText(this).apply {
+            hint = "https://example.com/xtream-sources.json"
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("إضافة مصدر Xtream")
+            .setMessage("أضف رابط TXT أو CSV أو JSON يحتوي فقط على حسابات تملك حق استخدامها.")
+            .setView(input)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("إضافة") { _, _ ->
+                val address = input.text.toString().trim()
+                if (!(address.startsWith("https://") || address.startsWith("http://"))) {
+                    status.text = "أدخل رابط HTTP أو HTTPS صحيح."
+                } else if (!xtreamSourceUrls.contains(address)) {
+                    xtreamSourceUrls.add(address)
+                    persistXtreamSourceUrls()
+                    status.text = "✓ تمت إضافة مصدر الجلب."
+                } else {
+                    status.text = "هذا المصدر مضاف من قبل."
+                }
+            }.show()
+    }
+
+    private fun persistXtreamSourceUrls() {
+        getSharedPreferences("iptv_finder", MODE_PRIVATE).edit()
+            .putString("xtream_source_urls", JSONArray(xtreamSourceUrls).toString()).apply()
+    }
+
+    private fun loadXtreamSourceUrls() {
+        try {
+            val raw = getSharedPreferences("iptv_finder", MODE_PRIVATE)
+                .getString("xtream_source_urls", "[]") ?: "[]"
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val address = array.optString(i).trim()
+                if (address.startsWith("https://") || address.startsWith("http://")) {
+                    if (!xtreamSourceUrls.contains(address)) xtreamSourceUrls.add(address)
+                }
+            }
+        } catch (_: Exception) { xtreamSourceUrls.clear() }
+    }
+
+    private fun parseXtreamSourceDocument(body: String): List<XtreamSource> {
+        val parsed = mutableListOf<XtreamSource>()
+        val trimmed = body.trim()
+        if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+            val array = if (trimmed.startsWith("[")) JSONArray(trimmed)
+                else org.json.JSONObject(trimmed).optJSONArray("servers")
+                    ?: org.json.JSONObject(trimmed).optJSONArray("sources") ?: JSONArray()
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val server = item.optString("server", item.optString("url", "")).trim().trimEnd('/')
+                val username = item.optString("username", item.optString("user", "")).trim()
+                val password = item.optString("password", item.optString("pass", ""))
+                val name = item.optString("name", "مصدر مستورد")
+                if ((server.startsWith("https://") || server.startsWith("http://")) &&
+                    username.isNotBlank() && password.isNotBlank()) {
+                    parsed.add(XtreamSource(name, server, username, password))
+                }
+            }
+        } else {
+            trimmed.lineSequence().forEach { raw ->
+                val line = raw.trim()
+                if (line.isBlank() || line.startsWith("#") ||
+                    line.startsWith("server", true) || line.startsWith("url,", true)) return@forEach
+                val separator = when {
+                    line.contains("|") -> "|"
+                    line.contains(",") -> ","
+                    line.contains("\t") -> "\t"
+                    else -> return@forEach
+                }
+                val parts = line.split(separator).map { it.trim().trim('"') }
+                if (parts.size >= 3) {
+                    val server = parts[0].trimEnd('/')
+                    if ((server.startsWith("https://") || server.startsWith("http://")) &&
+                        parts[1].isNotBlank() && parts[2].isNotBlank()) {
+                        parsed.add(XtreamSource("مصدر مستورد", server, parts[1], parts[2]))
+                    }
+                }
+            }
+        }
+        return parsed.distinctBy { "${it.server}| ${it.username}" }
+    }
+
+    private fun fetchXtreamSources() {
+        if (xtreamSourceUrls.isEmpty()) {
+            status.text = "أضف رابط مصدر TXT أو CSV أو JSON أولاً."
+            return
+        }
+        status.text = "جارٍ جلب بيانات المصادر المضافة..."
+        executor.execute {
+            var imported = 0
+            var failed = 0
+            for (address in xtreamSourceUrls.toList()) {
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = (URL(address).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 12000
+                        readTimeout = 15000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "IPTVFinder/1.0")
+                    }
+                    if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP ${connection.responseCode}")
+                    val body = connection.inputStream.bufferedReader().use { it.readText() }
+                    val found = parseXtreamSourceDocument(body)
+                    found.forEach { candidate ->
+                        val existing = savedXtreamSources.indexOfFirst {
+                            it.server == candidate.server && it.username == candidate.username
+                        }
+                        if (existing >= 0) savedXtreamSources[existing] = candidate
+                        else savedXtreamSources.add(candidate)
+                        imported++
+                    }
+                } catch (_: Exception) {
+                    failed++
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+            persistXtreamSources()
+            runOnUiThread {
+                status.text = "انتهى الجلب: أضيف/حدّث $imported حساباً، وتعذر فتح $failed مصدر. افحص الحساب قبل التشغيل."
+                if (savedXtreamSources.isNotEmpty()) {
+                    currentXtreamIndex = 0
+                    val first = savedXtreamSources[0]
+                    serverInput.setText(first.server)
+                    usernameInput.setText(first.username)
+                    passwordInput.setText(first.password)
+                    serverCheckStatus.text = "تم استيراد الحسابات؛ اضغط فحص للتحقق من الأول."
+                    serverCheckStatus.setTextColor(Color.YELLOW)
+                }
+            }
+        }
+    }
+
     private fun loadSavedXtreamSources() {
+        loadXtreamSourceUrls()
         try {
             val raw = getSharedPreferences("iptv_finder", MODE_PRIVATE)
                 .getString("xtream_sources", "[]") ?: "[]"
