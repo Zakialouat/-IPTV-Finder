@@ -20,6 +20,9 @@ data class Channel(val name: String, val url: String)
 class MainActivity : Activity() {
     companion object {
         private const val PUBLIC_PLAYLIST_URL = "https://iptv-org.github.io/iptv/index.m3u"
+        private const val DEFAULT_XTREAM_SERVER = "https://nexonic-iptv.shahrukhalid.workers.dev"
+        private const val DEFAULT_XTREAM_USERNAME = "nexonic"
+        private const val DEFAULT_XTREAM_PASSWORD = "free"
     }
 
     private var player: ExoPlayer? = null
@@ -37,9 +40,12 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         buildScreen()
         player = ExoPlayer.Builder(this).build().also { playerView.player = it }
-        // Load the public, community-maintained playlist automatically on launch.
+        // Load the publicly documented Nexonic Xtream source automatically on launch.
+        serverInput.setText(DEFAULT_XTREAM_SERVER)
+        usernameInput.setText(DEFAULT_XTREAM_USERNAME)
+        passwordInput.setText(DEFAULT_XTREAM_PASSWORD)
         playlistInput.setText(PUBLIC_PLAYLIST_URL)
-        loadPlaylist(PUBLIC_PLAYLIST_URL)
+        loadXtream(DEFAULT_XTREAM_SERVER, DEFAULT_XTREAM_USERNAME, DEFAULT_XTREAM_PASSWORD)
     }
 
     private fun field(hintText: String, secret: Boolean = false): EditText =
@@ -85,7 +91,7 @@ class MainActivity : Activity() {
             setOnClickListener { loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL }) }
         }
         status = TextView(this).apply {
-            text = "استعمل فقط حساباً تملك حق الوصول إليه."
+            text = "يتم تحميل القنوات المجانية تلقائياً من Nexonic؛ ويمكنك استعمال مصادر تملك حق الوصول إليها."
             setTextColor(Color.LTGRAY)
             textSize = 12f
             setPadding(4, 4, 4, 6)
