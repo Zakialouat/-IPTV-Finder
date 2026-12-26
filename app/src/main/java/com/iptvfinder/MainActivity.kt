@@ -16,6 +16,7 @@ import java.net.URLEncoder
 import java.util.concurrent.Executors
 
 data class Channel(val name: String, val url: String)
+data class XtreamSource(val name: String, val server: String, val username: String, val password: String)
 
 class MainActivity : Activity() {
     companion object {
@@ -42,10 +43,13 @@ class MainActivity : Activity() {
     private lateinit var serverCheckStatus: TextView
     private val channels = mutableListOf<Channel>()
     private var currentSourceIndex = 0
+    private val savedXtreamSources = mutableListOf<XtreamSource>()
+    private var currentXtreamIndex = -1
     private val executor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        loadSavedXtreamSources()
         buildScreen()
         player = ExoPlayer.Builder(this).build().also { playerView.player = it }
         // Load the publicly documented Nexonic Xtream source automatically on launch.
@@ -118,6 +122,20 @@ class MainActivity : Activity() {
                 )
             }
         }
+        val saveXtreamButton = Button(this).apply {
+            text = "💾 حفظ السيرفر"
+            setOnClickListener { saveCurrentXtreamSource() }
+        }
+        val switchXtreamButton = Button(this).apply {
+            text = "🔄 سيرفر محفوظ"
+            setOnClickListener { switchNextXtreamSource() }
+        }
+        val xtreamSourceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(saveXtreamButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(switchXtreamButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
         val m3uButton = Button(this).apply {
             text = "تحديث القنوات المفتوحة"
             setOnClickListener { loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL }) }
@@ -157,12 +175,85 @@ class MainActivity : Activity() {
         root.addView(usernameInput, LinearLayout.LayoutParams(-1, dp(46)))
         root.addView(passwordInput, LinearLayout.LayoutParams(-1, dp(46)))
         root.addView(xtreamButton)
+        root.addView(xtreamSourceRow)
         root.addView(playlistInput, LinearLayout.LayoutParams(-1, dp(46)))
         root.addView(sourceRow)
         root.addView(status)
         root.addView(playerView)
         root.addView(channelList, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+
+    private fun loadSavedXtreamSources() {
+        try {
+            val raw = getSharedPreferences("iptv_finder", MODE_PRIVATE)
+                .getString("xtream_sources", "[]") ?: "[]"
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val source = XtreamSource(
+                    item.optString("name"), item.optString("server"),
+                    item.optString("username"), item.optString("password")
+                )
+                if (source.server.isNotBlank() && source.username.isNotBlank()) {
+                    savedXtreamSources.add(source)
+                }
+            }
+        } catch (_: Exception) { savedXtreamSources.clear() }
+    }
+
+    private fun persistXtreamSources() {
+        val array = JSONArray()
+        savedXtreamSources.forEach { source ->
+            array.put(org.json.JSONObject().apply {
+                put("name", source.name)
+                put("server", source.server)
+                put("username", source.username)
+                put("password", source.password)
+            })
+        }
+        getSharedPreferences("iptv_finder", MODE_PRIVATE).edit()
+            .putString("xtream_sources", array.toString()).apply()
+    }
+
+    private fun saveCurrentXtreamSource() {
+        val server = serverInput.text.toString().trim().trimEnd('/')
+        val username = usernameInput.text.toString().trim()
+        val password = passwordInput.text.toString()
+        if (!(server.startsWith("https://") || server.startsWith("http://")) ||
+            username.isBlank() || password.isBlank()) {
+            status.text = "أدخل رابط السيرفر وبيانات الدخول الصحيحة قبل الحفظ."
+            return
+        }
+        val existing = savedXtreamSources.indexOfFirst {
+            it.server == server && it.username == username
+        }
+        val source = XtreamSource("سيرفر ${savedXtreamSources.size + 1}", server, username, password)
+        if (existing >= 0) {
+            savedXtreamSources[existing] = source
+            currentXtreamIndex = existing
+        } else {
+            savedXtreamSources.add(source)
+            currentXtreamIndex = savedXtreamSources.lastIndex
+        }
+        persistXtreamSources()
+        status.text = "✓ تم حفظ السيرفر على هذا الجهاز."
+    }
+
+    private fun switchNextXtreamSource() {
+        if (savedXtreamSources.isEmpty()) {
+            status.text = "لا توجد سيرفرات محفوظة. أدخل بيانات سيرفر تملك حق استخدامه ثم اضغط حفظ السيرفر."
+            return
+        }
+        currentXtreamIndex = (currentXtreamIndex + 1) % savedXtreamSources.size
+        val source = savedXtreamSources[currentXtreamIndex]
+        serverInput.setText(source.server)
+        usernameInput.setText(source.username)
+        passwordInput.setText(source.password)
+        serverCheckStatus.text = "تم اختيار ${source.name} — افحصه قبل التشغيل."
+        serverCheckStatus.setTextColor(Color.YELLOW)
+        status.text = "السيرفر المحفوظ ${currentXtreamIndex + 1} من ${savedXtreamSources.size}"
     }
 
     private fun checkXtreamServer(server: String, username: String, password: String) {
