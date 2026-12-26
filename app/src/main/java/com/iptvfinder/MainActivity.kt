@@ -9,8 +9,10 @@ import android.widget.*
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.util.concurrent.Executors
 
 data class Channel(val name: String, val url: String)
@@ -19,6 +21,9 @@ class MainActivity : Activity() {
     private var player: ExoPlayer? = null
     private lateinit var playerView: PlayerView
     private lateinit var playlistInput: EditText
+    private lateinit var serverInput: EditText
+    private lateinit var usernameInput: EditText
+    private lateinit var passwordInput: EditText
     private lateinit var channelList: ListView
     private lateinit var status: TextView
     private val channels = mutableListOf<Channel>()
@@ -27,15 +32,24 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
-        player = ExoPlayer.Builder(this).build().also {
-            playerView.player = it
-        }
+        player = ExoPlayer.Builder(this).build().also { playerView.player = it }
     }
+
+    private fun field(hintText: String, secret: Boolean = false): EditText =
+        EditText(this).apply {
+            hint = hintText
+            setSingleLine(true)
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+            setPadding(12, 4, 12, 4)
+            if (secret) inputType = 0x81
+        }
 
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 16, 16, 8)
+            setPadding(16, 12, 16, 8)
             setBackgroundColor(Color.rgb(18, 22, 30))
         }
         val heading = TextView(this).apply {
@@ -43,42 +57,96 @@ class MainActivity : Activity() {
             textSize = 24f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 14)
+            setPadding(0, 4, 0, 8)
         }
-        playlistInput = EditText(this).apply {
-            hint = "رابط قائمة M3U المصرّح باستعمالها"
-            setSingleLine(true)
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.LTGRAY)
-            setPadding(12, 8, 12, 8)
+        serverInput = field("رابط السيرفر، مثال: https://example.com")
+        usernameInput = field("اسم المستخدم")
+        passwordInput = field("كلمة المرور", secret = true)
+        playlistInput = field("أو رابط قائمة M3U المصرّح بها")
+        val xtreamButton = Button(this).apply {
+            text = "دخول Xtream Codes"
+            setOnClickListener {
+                loadXtream(
+                    serverInput.text.toString().trim(),
+                    usernameInput.text.toString().trim(),
+                    passwordInput.text.toString()
+                )
+            }
         }
-        val loadButton = Button(this).apply {
-            text = "تحميل القائمة"
+        val m3uButton = Button(this).apply {
+            text = "تحميل قائمة M3U"
             setOnClickListener { loadPlaylist(playlistInput.text.toString().trim()) }
         }
         status = TextView(this).apply {
-            text = "أدخل رابط قائمة M3U تملك حق استخدامها."
+            text = "استعمل فقط حساباً تملك حق الوصول إليه."
             setTextColor(Color.LTGRAY)
-            textSize = 13f
-            setPadding(4, 8, 4, 8)
+            textSize = 12f
+            setPadding(4, 4, 4, 6)
         }
         playerView = PlayerView(this).apply {
             useController = true
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(210)
-            )
+            layoutParams = LinearLayout.LayoutParams(-1, dp(185))
         }
         channelList = ListView(this).apply {
             setBackgroundColor(Color.rgb(28, 34, 44))
         }
         root.addView(heading)
-        root.addView(playlistInput, LinearLayout.LayoutParams(-1, dp(52)))
-        root.addView(loadButton)
+        root.addView(serverInput, LinearLayout.LayoutParams(-1, dp(46)))
+        root.addView(usernameInput, LinearLayout.LayoutParams(-1, dp(46)))
+        root.addView(passwordInput, LinearLayout.LayoutParams(-1, dp(46)))
+        root.addView(xtreamButton)
+        root.addView(playlistInput, LinearLayout.LayoutParams(-1, dp(46)))
+        root.addView(m3uButton)
         root.addView(status)
         root.addView(playerView)
         root.addView(channelList, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun loadXtream(server: String, username: String, password: String) {
+        if (server.isBlank() || username.isBlank() || password.isBlank()) {
+            status.text = "أدخل رابط السيرفر واسم المستخدم وكلمة المرور."
+            return
+        }
+        if (!server.startsWith("https://") && !server.startsWith("http://")) {
+            status.text = "رابط السيرفر يجب أن يبدأ بـ https:// أو http://"
+            return
+        }
+        status.text = "جارٍ الاتصال بالسيرفر..."
+        executor.execute {
+            try {
+                val base = server.trimEnd('/')
+                val user = URLEncoder.encode(username, "UTF-8")
+                val pass = URLEncoder.encode(password, "UTF-8")
+                val apiUrl = "$base/player_api.php?username=$user&password=$pass&action=get_live_streams"
+                val connection = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 20000
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "IPTVFinder/1.0")
+                }
+                if (connection.responseCode !in 200..299) {
+                    throw IllegalStateException("استجابة السيرفر: ${connection.responseCode}")
+                }
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val json = JSONArray(body)
+                val parsed = mutableListOf<Channel>()
+                for (i in 0 until json.length()) {
+                    val item = json.optJSONObject(i) ?: continue
+                    val id = item.optString("stream_id")
+                    val name = item.optString("name", "قناة بدون اسم")
+                    if (id.isNotBlank()) {
+                        parsed.add(Channel(name, "$base/live/$user/$pass/$id.ts"))
+                    }
+                }
+                showChannels(parsed, "Xtream Codes")
+            } catch (e: Exception) {
+                runOnUiThread {
+                    status.text = "تعذر الاتصال: ${e.localizedMessage ?: "تحقق من بياناتك والسيرفر"}"
+                }
+            }
+        }
     }
 
     private fun loadPlaylist(address: String) {
@@ -111,22 +179,25 @@ class MainActivity : Activity() {
                     }
                 }
                 connection.disconnect()
-                runOnUiThread {
-                    channels.clear()
-                    channels.addAll(parsed)
-                    channelList.adapter = ArrayAdapter(
-                        this, android.R.layout.simple_list_item_1,
-                        channels.map { it.name }
-                    )
-                    status.text = "تم العثور على ${channels.size} قناة."
-                    channelList.setOnItemClickListener { _, _, position, _ ->
-                        playChannel(channels[position])
-                    }
-                }
+                showChannels(parsed, "M3U")
             } catch (e: Exception) {
                 runOnUiThread {
                     status.text = "تعذر تحميل القائمة: ${e.localizedMessage ?: "خطأ في الاتصال"}"
                 }
+            }
+        }
+    }
+
+    private fun showChannels(parsed: List<Channel>, source: String) {
+        runOnUiThread {
+            channels.clear()
+            channels.addAll(parsed)
+            channelList.adapter = ArrayAdapter(
+                this, android.R.layout.simple_list_item_1, channels.map { it.name }
+            )
+            status.text = "مصدر $source: تم العثور على ${channels.size} قناة."
+            channelList.setOnItemClickListener { _, _, position, _ ->
+                playChannel(channels[position])
             }
         }
     }
