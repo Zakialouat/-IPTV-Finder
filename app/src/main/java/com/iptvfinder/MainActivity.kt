@@ -20,6 +20,12 @@ data class Channel(val name: String, val url: String)
 class MainActivity : Activity() {
     companion object {
         private const val PUBLIC_PLAYLIST_URL = "https://iptv-org.github.io/iptv/index.m3u"
+        private val PUBLIC_SOURCES = listOf(
+            "كل القنوات" to "https://iptv-org.github.io/iptv/index.m3u",
+            "قنوات المغرب" to "https://iptv-org.github.io/iptv/countries/ma.m3u",
+            "قنوات الأخبار" to "https://iptv-org.github.io/iptv/categories/news.m3u",
+            "قنوات الرياضة" to "https://iptv-org.github.io/iptv/categories/sports.m3u"
+        )
         private const val DEFAULT_XTREAM_SERVER = "https://nexonic-iptv.shahrukhalid.workers.dev"
         private const val DEFAULT_XTREAM_USERNAME = "nexonic"
         private const val DEFAULT_XTREAM_PASSWORD = "free"
@@ -35,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var serverCheckStatus: TextView
     private val channels = mutableListOf<Channel>()
+    private var currentSourceIndex = 0
     private val executor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,7 +52,7 @@ class MainActivity : Activity() {
         serverInput.setText(DEFAULT_XTREAM_SERVER)
         usernameInput.setText(DEFAULT_XTREAM_USERNAME)
         passwordInput.setText(DEFAULT_XTREAM_PASSWORD)
-        playlistInput.setText(PUBLIC_PLAYLIST_URL)
+        playlistInput.setText(PUBLIC_SOURCES[currentSourceIndex].second)
         loadXtream(DEFAULT_XTREAM_SERVER, DEFAULT_XTREAM_USERNAME, DEFAULT_XTREAM_PASSWORD)
     }
 
@@ -115,6 +122,22 @@ class MainActivity : Activity() {
             text = "تحديث القنوات المفتوحة"
             setOnClickListener { loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL }) }
         }
+        val switchSourceButton = Button(this).apply {
+            text = "🔄 تبديل المصدر"
+            setOnClickListener {
+                currentSourceIndex = (currentSourceIndex + 1) % PUBLIC_SOURCES.size
+                val source = PUBLIC_SOURCES[currentSourceIndex]
+                playlistInput.setText(source.second)
+                status.text = "تم اختيار المصدر: ${source.first}"
+                loadPlaylist(source.second)
+            }
+        }
+        val sourceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(m3uButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(switchSourceButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
         status = TextView(this).apply {
             text = "يتم تحميل القنوات المجانية تلقائياً من Nexonic؛ ويمكنك استعمال مصادر تملك حق الوصول إليها."
             setTextColor(Color.LTGRAY)
@@ -135,7 +158,7 @@ class MainActivity : Activity() {
         root.addView(passwordInput, LinearLayout.LayoutParams(-1, dp(46)))
         root.addView(xtreamButton)
         root.addView(playlistInput, LinearLayout.LayoutParams(-1, dp(46)))
-        root.addView(m3uButton)
+        root.addView(sourceRow)
         root.addView(status)
         root.addView(playerView)
         root.addView(channelList, LinearLayout.LayoutParams(-1, 0, 1f))
