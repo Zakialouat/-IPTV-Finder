@@ -18,6 +18,10 @@ import java.util.concurrent.Executors
 data class Channel(val name: String, val url: String)
 
 class MainActivity : Activity() {
+    companion object {
+        private const val PUBLIC_PLAYLIST_URL = "https://iptv-org.github.io/iptv/index.m3u"
+    }
+
     private var player: ExoPlayer? = null
     private lateinit var playerView: PlayerView
     private lateinit var playlistInput: EditText
@@ -33,6 +37,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         buildScreen()
         player = ExoPlayer.Builder(this).build().also { playerView.player = it }
+        // Load the public, community-maintained playlist automatically on launch.
+        playlistInput.setText(PUBLIC_PLAYLIST_URL)
+        loadPlaylist(PUBLIC_PLAYLIST_URL)
     }
 
     private fun field(hintText: String, secret: Boolean = false): EditText =
@@ -74,8 +81,8 @@ class MainActivity : Activity() {
             }
         }
         val m3uButton = Button(this).apply {
-            text = "تحميل قائمة M3U"
-            setOnClickListener { loadPlaylist(playlistInput.text.toString().trim()) }
+            text = "تحديث القنوات المفتوحة"
+            setOnClickListener { loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL }) }
         }
         status = TextView(this).apply {
             text = "استعمل فقط حساباً تملك حق الوصول إليه."
