@@ -307,6 +307,26 @@ class MainActivity : Activity() {
         topBar.addView(languageButton, LinearLayout.LayoutParams(dp(64), dp(44)))
         val menuContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            addView(TextView(this@MainActivity).apply {
+                text = "Xtream Codes"
+                setTextColor(Color.WHITE)
+                textSize = 18f
+                setPadding(8, 10, 8, 6)
+            })
+            addView(serverInput, LinearLayout.LayoutParams(-1, dp(46)))
+            addView(usernameInput, LinearLayout.LayoutParams(-1, dp(46)))
+            addView(passwordInput, LinearLayout.LayoutParams(-1, dp(46)))
+            addView(serverRow)
+            addView(serverCheckStatus)
+            addView(xtreamButton, LinearLayout.LayoutParams(-1, dp(48)))
+            addView(xtreamSourceRow)
+            addView(fetchSourceRow)
+            addView(TextView(this@MainActivity).apply {
+                text = "M3U"
+                setTextColor(Color.WHITE)
+                textSize = 18f
+                setPadding(8, 12, 8, 6)
+            })
             addView(playlistInput, LinearLayout.LayoutParams(-1, dp(46)))
             addView(sourceRow)
             addView(githubDiscoverButton, LinearLayout.LayoutParams(-1, dp(48)))
