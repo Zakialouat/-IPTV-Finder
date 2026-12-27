@@ -22,21 +22,6 @@ import java.util.concurrent.Executors
 data class Channel(val name: String, val url: String, val fallbackUrl: String? = null)
 data class XtreamSource(val name: String, val server: String, val username: String, val password: String)
 
-private val BUILT_IN_XTREAM_SOURCES = listOf(
-    XtreamSource(
-        "Nexonic — قنوات مجانية مفتوحة",
-        "https://nexonic-iptv.shahrukhalid.workers.dev",
-        "nexonic",
-        "free"
-    ),
-    XtreamSource(
-        "IPTV Nexus — قنوات مجانية مفتوحة",
-        "https://iptv-nexus-xtream.bulutworks.workers.dev",
-        "country",
-        "free"
-    )
-)
-
 class MainActivity : Activity() {
     companion object {
         private const val PUBLIC_PLAYLIST_URL = "https://iptv-org.github.io/iptv/index.m3u"
@@ -49,9 +34,6 @@ class MainActivity : Activity() {
             "قنوات الأخبار" to "https://iptv-org.github.io/iptv/categories/news.m3u",
             "قنوات الرياضة" to "https://iptv-org.github.io/iptv/categories/sports.m3u"
         )
-        private const val DEFAULT_XTREAM_SERVER = "https://nexonic-iptv.shahrukhalid.workers.dev"
-        private const val DEFAULT_XTREAM_USERNAME = "nexonic"
-        private const val DEFAULT_XTREAM_PASSWORD = "free"
     }
 
     private var player: ExoPlayer? = null
@@ -106,12 +88,10 @@ class MainActivity : Activity() {
                 }
             })
         }
-        // Load the publicly documented Nexonic Xtream source automatically on launch.
-        serverInput.setText(DEFAULT_XTREAM_SERVER)
-        usernameInput.setText(DEFAULT_XTREAM_USERNAME)
-        passwordInput.setText(DEFAULT_XTREAM_PASSWORD)
+        // Start with a public M3U playlist. Xtream accounts are loaded only
+        // from user-authorized sources or credentials entered by the user.
         playlistInput.setText(PUBLIC_SOURCES[currentSourceIndex].second)
-        loadNextWorkingXtreamSource(0)
+        loadPlaylist(PUBLIC_SOURCES[currentSourceIndex].second)
     }
 
     private fun field(hintText: String, secret: Boolean = false): EditText =
@@ -229,7 +209,7 @@ class MainActivity : Activity() {
             addView(switchSourceButton, LinearLayout.LayoutParams(0, dp(48), 1f))
         }
         status = TextView(this).apply {
-            text = "مصدران Xtream عامّان للقنوات المجانية مدمجان؛ يمكنك التبديل بينهما أو إضافة مصادر أخرى."
+            text = "ابدأ بالقنوات المفتوحة، أو أدخل بيانات Xtream التي تملك حق استخدامها وأضف مصادر حسابات موثوقة."
             setTextColor(Color.LTGRAY)
             textSize = 12f
             setPadding(4, 4, 4, 6)
@@ -432,8 +412,6 @@ class MainActivity : Activity() {
 
     private fun loadSavedXtreamSources() {
         loadXtreamSourceUrls()
-        // Public Xtream gateways intentionally provided for free-to-air channels.
-        savedXtreamSources.addAll(BUILT_IN_XTREAM_SOURCES)
         try {
             val raw = getSharedPreferences("iptv_finder", MODE_PRIVATE)
                 .getString("xtream_sources", "[]") ?: "[]"
@@ -449,7 +427,7 @@ class MainActivity : Activity() {
                     savedXtreamSources.add(source)
                 }
             }
-        } catch (_: Exception) { /* Keep the built-in public sources available. */ }
+        } catch (_: Exception) { savedXtreamSources.clear() }
     }
 
     private fun persistXtreamSources() {
