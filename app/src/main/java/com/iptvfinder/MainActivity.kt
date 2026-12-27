@@ -290,18 +290,10 @@ class MainActivity : Activity() {
         topBar.addView(menuButton, LinearLayout.LayoutParams(dp(56), dp(48)))
         val menuContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(serverRow)
-            addView(serverCheckStatus)
-            addView(usernameInput, LinearLayout.LayoutParams(-1, dp(46)))
-            addView(passwordInput, LinearLayout.LayoutParams(-1, dp(46)))
-            addView(xtreamButton)
-            addView(xtreamSourceRow)
-            addView(fetchSourceRow)
             addView(playlistInput, LinearLayout.LayoutParams(-1, dp(46)))
             addView(sourceRow)
             addView(githubDiscoverButton, LinearLayout.LayoutParams(-1, dp(48)))
             addView(checkChannelsButton, LinearLayout.LayoutParams(-1, dp(46)))
-            addView(searchRow)
         }
         menuPanel = ScrollView(this).apply {
             visibility = android.view.View.GONE
@@ -318,6 +310,8 @@ class MainActivity : Activity() {
         root.addView(menuPanel, LinearLayout.LayoutParams(-1, dp(250)))
         root.addView(status)
         root.addView(playerView)
+        // Keep channel search visible on the main screen, outside the hamburger menu.
+        root.addView(searchRow)
         root.addView(channelList, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
