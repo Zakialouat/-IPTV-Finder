@@ -17,7 +17,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
 
-data class Channel(val name: String, val url: String)
+data class Channel(val name: String, val url: String, val fallbackUrl: String? = null)
 data class XtreamSource(val name: String, val server: String, val username: String, val password: String)
 
 private val BUILT_IN_XTREAM_SOURCES = listOf(
@@ -50,6 +50,8 @@ class MainActivity : Activity() {
     }
 
     private var player: ExoPlayer? = null
+    private var currentFallbackUrl: String? = null
+    private var fallbackAttempted = false
     private lateinit var playerView: PlayerView
     private lateinit var playlistInput: EditText
     private lateinit var serverInput: EditText
@@ -74,7 +76,18 @@ class MainActivity : Activity() {
             exoPlayer.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     runOnUiThread {
-                        status.text = "تعذر تشغيل هذه القناة: ${error.errorCodeName}. جرّب قناة أخرى أو تحقق من رابط البث."
+                        val fallback = currentFallbackUrl
+                        if (!fallbackAttempted && !fallback.isNullOrBlank()) {
+                            fallbackAttempted = true
+                            status.text = "تعذرت الصيغة الأولى؛ أجرب صيغة بث بديلة..."
+                            exoPlayer.stop()
+                            exoPlayer.clearMediaItems()
+                            exoPlayer.setMediaItem(MediaItem.fromUri(fallback))
+                            exoPlayer.prepare()
+                            exoPlayer.playWhenReady = true
+                        } else {
+                            status.text = "فشل تشغيل القناة (${error.errorCodeName}). جرّب قناة أخرى؛ قد يكون رابط المصدر متوقفاً أو محجوباً."
+                        }
                     }
                 }
 
@@ -485,12 +498,19 @@ class MainActivity : Activity() {
                                 .trim().removePrefix(".").ifBlank { "ts" }
                             val pathUser = android.net.Uri.encode(source.username)
                             val pathPass = android.net.Uri.encode(source.password)
+                            val streamId = android.net.Uri.encode(id)
                             val streamUrl = if (direct.startsWith("http://") || direct.startsWith("https://")) {
                                 direct
                             } else {
-                                "$base/$streamType/$pathUser/$pathPass/${android.net.Uri.encode(id)}.$extension"
+                                "$base/$streamType/$pathUser/$pathPass/$streamId.$extension"
                             }
-                            parsed.add(Channel(name, streamUrl))
+                            val alternateExtension = if (extension.equals("ts", true)) "m3u8" else "ts"
+                            val fallbackUrl = if (direct.startsWith("http://") || direct.startsWith("https://")) {
+                                null
+                            } else {
+                                "$base/$streamType/$pathUser/$pathPass/$streamId.$alternateExtension"
+                            }
+                            parsed.add(Channel(name, streamUrl, fallbackUrl))
                         }
                     }
                     if (parsed.isNotEmpty()) {
@@ -619,12 +639,19 @@ class MainActivity : Activity() {
                             .trim().removePrefix(".").ifBlank { "ts" }
                         val pathUser = android.net.Uri.encode(username)
                         val pathPass = android.net.Uri.encode(password)
+                        val streamId = android.net.Uri.encode(id)
                         val streamUrl = if (direct.startsWith("http://") || direct.startsWith("https://")) {
                             direct
                         } else {
-                            "$base/$streamType/$pathUser/$pathPass/${android.net.Uri.encode(id)}.$extension"
+                            "$base/$streamType/$pathUser/$pathPass/$streamId.$extension"
                         }
-                        parsed.add(Channel(name, streamUrl))
+                        val alternateExtension = if (extension.equals("ts", true)) "m3u8" else "ts"
+                        val fallbackUrl = if (direct.startsWith("http://") || direct.startsWith("https://")) {
+                            null
+                        } else {
+                            "$base/$streamType/$pathUser/$pathPass/$streamId.$alternateExtension"
+                        }
+                        parsed.add(Channel(name, streamUrl, fallbackUrl))
                     }
                 }
                 showChannels(parsed, "Xtream Codes")
@@ -691,6 +718,8 @@ class MainActivity : Activity() {
 
     private fun playChannel(channel: Channel) {
         status.text = "جارٍ تشغيل: ${channel.name}"
+        currentFallbackUrl = channel.fallbackUrl
+        fallbackAttempted = false
         try {
             val uri = android.net.Uri.parse(channel.url)
             if (uri.scheme != "http" && uri.scheme != "https") {
