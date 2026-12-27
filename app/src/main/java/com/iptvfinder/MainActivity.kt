@@ -809,14 +809,14 @@ class MainActivity : Activity() {
                 val unique = combined.distinctBy { it.url }
                 runOnUiThread {
                     if (unique.isEmpty()) {
-                        status.text = "عُثر على \${playlistUrls.size} قائمة لكن تعذر استخراج قنوات صالحة."
+                        status.text = "عُثر على ${playlistUrls.size} قائمة لكن تعذر استخراج قنوات صالحة."
                     } else {
-                        showChannels(unique, "GitHub (\${playlistUrls.size} قوائم، تعذر \${failedLists})")
+                        showChannels(unique, "GitHub (${playlistUrls.size} قوائم، تعذر ${failedLists})")
                     }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "تعذر اكتشاف قوائم GitHub: \${e.localizedMessage ?: "خطأ اتصال"}"
+                    status.text = "تعذر اكتشاف قوائم GitHub: ${e.localizedMessage ?: "خطأ اتصال"}"
                 }
             }
         }
