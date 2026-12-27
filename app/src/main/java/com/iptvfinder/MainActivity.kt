@@ -853,7 +853,7 @@ class MainActivity : Activity() {
             visibleChannels.clear()
             visibleChannels.addAll(channels)
             channelAdapter = ArrayAdapter(
-                this, android.R.layout.simple_list_item_1, visibleChannels.map { it.name }
+                this, android.R.layout.simple_list_item_1, visibleChannels.map { channelLabel(it) }
             )
             channelList.adapter = channelAdapter
             status.text = "مصدر $source: تم العثور على ${channels.size} قناة."
@@ -873,13 +873,82 @@ class MainActivity : Activity() {
         }
         if (::channelAdapter.isInitialized) {
             channelAdapter.clear()
-            channelAdapter.addAll(visibleChannels.map { it.name })
+            channelAdapter.addAll(visibleChannels.map { channelLabel(it) })
             channelAdapter.notifyDataSetChanged()
         }
         status.text = if (normalized.isBlank()) {
             "عدد القنوات: ${channels.size}"
         } else {
             "نتائج البحث: ${visibleChannels.size} من ${channels.size}"
+        }
+    }
+
+    private fun channelLabel(channel: Channel): String {
+        return when (channelHealth[channel.url]) {
+            true -> "🟢 ${channel.name} — الرابط يستجيب"
+            false -> "🔴 ${channel.name} — تعذر الوصول"
+            null -> "⚪ ${channel.name} — لم يُفحص"
+        }
+    }
+
+    // Lightweight GET probe; ExoPlayer remains the definitive playback test.
+    private fun probeStream(channel: Channel): Boolean {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(channel.url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 5000
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "IPTVFinder/1.0")
+                setRequestProperty("Range", "bytes=0-511")
+            }
+            if (connection.responseCode !in 200..299) {
+                false
+            } else {
+                val stream = connection.inputStream
+                val sample = ByteArray(512)
+                val count = stream.read(sample)
+                stream.close()
+                val prefix = if (count > 0) String(sample, 0, count, Charsets.UTF_8).trimStart().lowercase() else ""
+                !prefix.startsWith("<!doctype html") && !prefix.startsWith("<html")
+            }
+        } catch (_: Exception) {
+            false
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun checkLoadedChannelLinks() {
+        if (channels.isEmpty()) {
+            status.text = "حمّل قائمة قنوات أولاً."
+            return
+        }
+        val targets = channels.take(50)
+        status.text = "جارٍ فحص أول ${targets.size} رابطاً..."
+        executor.execute {
+            var reachable = 0
+            var unavailable = 0
+            targets.forEachIndexed { index, channel ->
+                val ok = probeStream(channel)
+                channelHealth[channel.url] = ok
+                if (ok) reachable++ else unavailable++
+                if (index % 5 == 0 || index == targets.lastIndex) {
+                    runOnUiThread {
+                        channelAdapter.clear()
+                        channelAdapter.addAll(visibleChannels.map { channelLabel(it) })
+                        channelAdapter.notifyDataSetChanged()
+                        status.text = "فحص الروابط: ${index + 1}/${targets.size} — تستجيب: $reachable، متعذرة: $unavailable"
+                    }
+                }
+            }
+            runOnUiThread {
+                channelAdapter.clear()
+                channelAdapter.addAll(visibleChannels.map { channelLabel(it) })
+                channelAdapter.notifyDataSetChanged()
+                status.text = "انتهى الفحص: $reachable رابطاً يستجيب و$unavailable تعذر الوصول إليه. الأخضر يعني أن الرابط استجاب فقط، وليس ضماناً نهائياً لفك البث."
+            }
         }
     }
 
