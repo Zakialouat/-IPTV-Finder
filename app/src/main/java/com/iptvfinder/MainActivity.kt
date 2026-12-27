@@ -1,6 +1,7 @@
 package com.iptvfinder
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
@@ -386,6 +387,7 @@ class MainActivity : Activity() {
         if (!::screenRoot.isInitialized || !::playerView.isInitialized) return
         isFullscreen = !isFullscreen
         if (isFullscreen) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             fullscreenHiddenViews.forEach { it.visibility = android.view.View.GONE }
             screenRoot.setPadding(0, 0, 0, 0)
             playerView.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
@@ -400,6 +402,7 @@ class MainActivity : Activity() {
             fullscreenButton.text = "⤢"
             fullscreenButton.contentDescription = tr("الخروج من ملء الشاشة", "Exit fullscreen")
         } else {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             window.decorView.systemUiVisibility = 0
             screenRoot.setPadding(dp(16), dp(8), dp(16), dp(8))
             playerView.layoutParams = LinearLayout.LayoutParams(-1, dp(185))
