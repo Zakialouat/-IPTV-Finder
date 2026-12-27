@@ -90,7 +90,7 @@ class MainActivity : Activity() {
         usernameInput.setText(DEFAULT_XTREAM_USERNAME)
         passwordInput.setText(DEFAULT_XTREAM_PASSWORD)
         playlistInput.setText(PUBLIC_SOURCES[currentSourceIndex].second)
-        loadXtream(DEFAULT_XTREAM_SERVER, DEFAULT_XTREAM_USERNAME, DEFAULT_XTREAM_PASSWORD)
+        loadNextWorkingXtreamSource(0)
     }
 
     private fun field(hintText: String, secret: Boolean = false): EditText =
@@ -433,17 +433,82 @@ class MainActivity : Activity() {
 
     private fun switchNextXtreamSource() {
         if (savedXtreamSources.isEmpty()) {
-            status.text = "لا توجد سيرفرات محفوظة. أدخل بيانات سيرفر تملك حق استخدامه ثم اضغط حفظ السيرفر."
+            status.text = "لا توجد مصادر Xtream متاحة."
             return
         }
-        currentXtreamIndex = (currentXtreamIndex + 1) % savedXtreamSources.size
-        val source = savedXtreamSources[currentXtreamIndex]
-        serverInput.setText(source.server)
-        usernameInput.setText(source.username)
-        passwordInput.setText(source.password)
-        serverCheckStatus.text = "تم اختيار ${source.name} — افحصه قبل التشغيل."
+        loadNextWorkingXtreamSource((currentXtreamIndex + 1).coerceAtLeast(0))
+    }
+
+    // Select a source only after its Xtream API returns a non-empty live-channel list.
+    private fun loadNextWorkingXtreamSource(startIndex: Int) {
+        if (savedXtreamSources.isEmpty()) {
+            status.text = "لا توجد مصادر Xtream متاحة."
+            return
+        }
+        status.text = "جارٍ فحص المصادر والبحث عن سيرفر يعرض قنوات..."
+        serverCheckStatus.text = "يتم اختبار المصادر بالتتابع..."
         serverCheckStatus.setTextColor(Color.YELLOW)
-        status.text = "السيرفر المحفوظ ${currentXtreamIndex + 1} من ${savedXtreamSources.size}"
+        executor.execute {
+            var selectedIndex = -1
+            var selectedChannels: List<Channel> = emptyList()
+            var lastError = "لم يُرجع أي مصدر قنوات"
+            for (offset in savedXtreamSources.indices) {
+                val index = (startIndex + offset) % savedXtreamSources.size
+                val source = savedXtreamSources[index]
+                var connection: HttpURLConnection? = null
+                try {
+                    val base = source.server.trimEnd('/')
+                    val user = URLEncoder.encode(source.username, "UTF-8")
+                    val pass = URLEncoder.encode(source.password, "UTF-8")
+                    val endpoint = "$base/player_api.php?username=$user&password=$pass&action=get_live_streams"
+                    connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 9000
+                        readTimeout = 12000
+                        requestMethod = "GET"
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "IPTVFinder/1.0")
+                    }
+                    if (connection.responseCode !in 200..299) {
+                        throw IllegalStateException("HTTP ${connection.responseCode}")
+                    }
+                    val body = connection.inputStream.bufferedReader().use { it.readText() }
+                    val json = JSONArray(body)
+                    val parsed = mutableListOf<Channel>()
+                    for (i in 0 until json.length()) {
+                        val item = json.optJSONObject(i) ?: continue
+                        val id = item.optString("stream_id")
+                        val name = item.optString("name", "قناة بدون اسم")
+                        if (id.isNotBlank()) parsed.add(Channel(name, "$base/live/$user/$pass/$id.ts"))
+                    }
+                    if (parsed.isNotEmpty()) {
+                        selectedIndex = index
+                        selectedChannels = parsed
+                        break
+                    }
+                    lastError = "استجابة فارغة من ${source.name}"
+                } catch (e: Exception) {
+                    lastError = "${source.name}: ${e.localizedMessage ?: "تعذر الاتصال"}"
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+            runOnUiThread {
+                if (selectedIndex >= 0) {
+                    currentXtreamIndex = selectedIndex
+                    val source = savedXtreamSources[selectedIndex]
+                    serverInput.setText(source.server)
+                    usernameInput.setText(source.username)
+                    passwordInput.setText(source.password)
+                    serverCheckStatus.text = "✓ يعمل: ${source.name} — تم العثور على ${selectedChannels.size} قناة"
+                    serverCheckStatus.setTextColor(Color.rgb(70, 220, 110))
+                    showChannels(selectedChannels, "Xtream — ${source.name}")
+                } else {
+                    serverCheckStatus.text = "✗ لم ينجح أي مصدر Xtream"
+                    serverCheckStatus.setTextColor(Color.rgb(255, 90, 90))
+                    status.text = "تعذر العثور على سيرفر يعرض قنوات. آخر نتيجة: $lastError"
+                }
+            }
+        }
     }
 
     private fun checkXtreamServer(server: String, username: String, password: String) {
