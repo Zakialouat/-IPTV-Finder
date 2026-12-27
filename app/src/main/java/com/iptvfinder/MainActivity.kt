@@ -272,6 +272,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
         ))
         searchRow.addView(channelSearchInput, LinearLayout.LayoutParams(0, dp(44), 1f))
+        lateinit var menuPanel: ScrollView
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -307,7 +308,7 @@ class MainActivity : Activity() {
             addView(checkChannelsButton, LinearLayout.LayoutParams(-1, dp(46)))
             addView(searchRow)
         }
-        val menuPanel = ScrollView(this).apply {
+        menuPanel = ScrollView(this).apply {
             visibility = android.view.View.GONE
             isFillViewport = true
             setBackgroundColor(Color.rgb(12, 19, 43))
