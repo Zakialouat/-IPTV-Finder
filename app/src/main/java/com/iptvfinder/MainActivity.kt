@@ -113,7 +113,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 12, 16, 8)
-            setBackgroundColor(Color.rgb(18, 22, 30))
+            setBackgroundResource(R.drawable.iptv_background)
         }
         val heading = TextView(this).apply {
             text = "IPTV Finder"
