@@ -1,12 +1,18 @@
 {
-  "version": 2,
+  "version": 3,
   "updated_at": "2026-12-27",
-  "description": "Remote Xtream catalog. Includes explicitly public Nexonic gateway for free-to-air broadcaster streams; add only sources authorized for public use.",
+  "description": "Remote Xtream catalog. Public gateways for official free-to-air broadcaster streams only.",
   "servers": [
     {
       "name": "Nexonic — قنوات مجانية رسمية (Xtream)",
       "server": "https://nexonic-iptv.shahrukhalid.workers.dev",
       "username": "nexonic",
+      "password": "free"
+    },
+    {
+      "name": "IPTV Nexus — قنوات مجانية رسمية (Xtream)",
+      "server": "https://iptv-nexus-xtream.bulutworks.workers.dev",
+      "username": "country",
       "password": "free"
     }
   ]
