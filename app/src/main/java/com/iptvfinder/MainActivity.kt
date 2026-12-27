@@ -52,6 +52,8 @@ class MainActivity : Activity() {
     private lateinit var serverCheckStatus: TextView
     private val channels = mutableListOf<Channel>()
     private val channelHealth = mutableMapOf<String, Boolean>()
+    private val favoriteChannels = mutableListOf<Channel>()
+    private val playbackHistory = mutableListOf<Channel>()
     private var currentSourceIndex = 0
     private val savedXtreamSources = mutableListOf<XtreamSource>()
     private val xtreamSourceUrls = mutableListOf<String>()
