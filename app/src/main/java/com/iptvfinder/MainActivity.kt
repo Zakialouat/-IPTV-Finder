@@ -20,6 +20,21 @@ import java.util.concurrent.Executors
 data class Channel(val name: String, val url: String)
 data class XtreamSource(val name: String, val server: String, val username: String, val password: String)
 
+private val BUILT_IN_XTREAM_SOURCES = listOf(
+    XtreamSource(
+        "Nexonic — قنوات مجانية مفتوحة",
+        "https://nexonic-iptv.shahrukhalid.workers.dev",
+        "nexonic",
+        "free"
+    ),
+    XtreamSource(
+        "IPTV Nexus — قنوات مجانية مفتوحة",
+        "https://iptv-nexus-xtream.bulutworks.workers.dev",
+        "country",
+        "free"
+    )
+)
+
 class MainActivity : Activity() {
     companion object {
         private const val PUBLIC_PLAYLIST_URL = "https://iptv-org.github.io/iptv/index.m3u"
@@ -145,7 +160,7 @@ class MainActivity : Activity() {
             setOnClickListener { saveCurrentXtreamSource() }
         }
         val switchXtreamButton = Button(this).apply {
-            text = "🔄 سيرفر محفوظ"
+            text = "🔄 تبديل سيرفر Xtream"
             setOnClickListener { switchNextXtreamSource() }
         }
         val manageSourcesButton = Button(this).apply {
@@ -189,7 +204,7 @@ class MainActivity : Activity() {
             addView(switchSourceButton, LinearLayout.LayoutParams(0, dp(48), 1f))
         }
         status = TextView(this).apply {
-            text = "يتم تحميل القنوات المجانية تلقائياً من Nexonic؛ ويمكنك استعمال مصادر تملك حق الوصول إليها."
+            text = "مصدران Xtream عامّان للقنوات المجانية مدمجان؛ يمكنك التبديل بينهما أو إضافة مصادر أخرى."
             setTextColor(Color.LTGRAY)
             textSize = 12f
             setPadding(4, 4, 4, 6)
@@ -358,6 +373,8 @@ class MainActivity : Activity() {
 
     private fun loadSavedXtreamSources() {
         loadXtreamSourceUrls()
+        // Public Xtream gateways intentionally provided for free-to-air channels.
+        savedXtreamSources.addAll(BUILT_IN_XTREAM_SOURCES)
         try {
             val raw = getSharedPreferences("iptv_finder", MODE_PRIVATE)
                 .getString("xtream_sources", "[]") ?: "[]"
@@ -368,11 +385,12 @@ class MainActivity : Activity() {
                     item.optString("name"), item.optString("server"),
                     item.optString("username"), item.optString("password")
                 )
-                if (source.server.isNotBlank() && source.username.isNotBlank()) {
+                if (source.server.isNotBlank() && source.username.isNotBlank() &&
+                    savedXtreamSources.none { it.server == source.server && it.username == source.username }) {
                     savedXtreamSources.add(source)
                 }
             }
-        } catch (_: Exception) { savedXtreamSources.clear() }
+        } catch (_: Exception) { /* Keep the built-in public sources available. */ }
     }
 
     private fun persistXtreamSources() {
