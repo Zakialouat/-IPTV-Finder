@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var serverCheckStatus: TextView
     private val channels = mutableListOf<Channel>()
+    private val channelHealth = mutableMapOf<String, Boolean>()
     private var currentSourceIndex = 0
     private val savedXtreamSources = mutableListOf<XtreamSource>()
     private val xtreamSourceUrls = mutableListOf<String>()
@@ -195,6 +196,10 @@ class MainActivity : Activity() {
             text = "🌐 اكتشاف قوائم GitHub"
             setOnClickListener { discoverGitHubPlaylists() }
         }
+        val checkChannelsButton = Button(this).apply {
+            text = "🧪 فحص روابط القنوات"
+            setOnClickListener { checkLoadedChannelLinks() }
+        }
         val switchSourceButton = Button(this).apply {
             text = "🔄 تبديل المصدر"
             setOnClickListener {
@@ -267,6 +272,7 @@ class MainActivity : Activity() {
         root.addView(playlistInput, LinearLayout.LayoutParams(-1, dp(46)))
         root.addView(sourceRow)
         root.addView(githubDiscoverButton, LinearLayout.LayoutParams(-1, dp(48)))
+        root.addView(checkChannelsButton, LinearLayout.LayoutParams(-1, dp(46)))
         root.addView(status)
         root.addView(playerView)
         root.addView(searchRow)
