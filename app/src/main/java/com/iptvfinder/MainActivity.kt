@@ -711,112 +711,75 @@ class MainActivity : Activity() {
 
     // Search public GitHub repositories for M3U playlists.
     // Public visibility alone is not proof that a stream is authorized.
+    // Discover playlists from a small, curated set of public GitHub-hosted raw files.
+    // This deliberately avoids GitHub Search/REST API calls, which are rate-limited.
     private fun discoverGitHubPlaylists() {
-        status.text = "جارٍ البحث في مستودعات GitHub العامة عن قوائم مجانية..."
+        status.text = "جارٍ فحص مصادر قوائم GitHub العامة دون استخدام واجهة البحث..."
         executor.execute {
-            try {
-                fun getText(address: String): String {
-                    val connection = (URL(address).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 10000
-                        readTimeout = 15000
+            val playlistSources = linkedMapOf(
+                "iptv-org — كل القنوات" to "https://iptv-org.github.io/iptv/index.m3u",
+                "iptv-org — المغرب" to "https://iptv-org.github.io/iptv/countries/ma.m3u",
+                "iptv-org — المغرب العربي" to "https://iptv-org.github.io/iptv/regions/maghreb.m3u",
+                "iptv-org — العالم العربي" to "https://iptv-org.github.io/iptv/regions/arab.m3u",
+                "iptv-org — الأخبار" to "https://iptv-org.github.io/iptv/categories/news.m3u",
+                "iptv-org — الرياضة" to "https://iptv-org.github.io/iptv/categories/sports.m3u",
+                "Free-TV — قنوات مجانية" to "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u"
+            )
+            val combined = mutableListOf<Channel>()
+            var successfulLists = 0
+            var failedLists = 0
+            var totalBytes = 0L
+
+            for ((sourceName, address) in playlistSources) {
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = (URL(address).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 12000
+                        readTimeout = 20000
                         instanceFollowRedirects = true
+                        requestMethod = "GET"
                         setRequestProperty("User-Agent", "IPTVFinder/1.0")
-                        setRequestProperty("Accept", "application/vnd.github+json")
-                        setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                        setRequestProperty("Accept", "application/vnd.apple.mpegurl, text/plain, */*")
                     }
-                    try {
-                        val code = connection.responseCode
-                        if (code !in 200..299) {
-                            if (code == 403 || code == 429) {
-                                throw IllegalStateException("بلغ البحث حد الطلبات المسموح به من GitHub؛ حاول لاحقاً.")
-                            }
-                            throw IllegalStateException("GitHub HTTP $code")
+                    if (connection.responseCode !in 200..299) {
+                        throw IllegalStateException("HTTP ${connection.responseCode}")
+                    }
+                    val body = connection.inputStream.bufferedReader().use { it.readText() }
+                    totalBytes += body.length.toLong()
+                    if (!body.trimStart().startsWith("#EXTM3U", ignoreCase = true)) {
+                        throw IllegalStateException("الملف ليس قائمة M3U")
+                    }
+
+                    var name = sourceName
+                    var foundInSource = 0
+                    body.lineSequence().forEach { raw ->
+                        val line = raw.trim()
+                        if (line.startsWith("#EXTINF", ignoreCase = true)) {
+                            name = line.substringAfterLast(",", sourceName).trim()
+                                .ifBlank { sourceName }
+                        } else if (line.startsWith("http://") || line.startsWith("https://")) {
+                            combined.add(Channel(name, line))
+                            foundInSource++
+                            name = sourceName
                         }
-                        return connection.inputStream.bufferedReader().use { it.readText() }
-                    } finally {
-                        connection.disconnect()
                     }
+                    if (foundInSource > 0) successfulLists++ else failedLists++
+                } catch (_: Exception) {
+                    failedLists++
+                } finally {
+                    connection?.disconnect()
                 }
+            }
 
-                val searchUrl = "https://api.github.com/search/repositories?q=" +
-                    URLEncoder.encode("iptv m3u free-to-air", "UTF-8") +
-                    "&sort=updated&order=desc&per_page=30"
-                val repositories = org.json.JSONObject(getText(searchUrl)).optJSONArray("items")
-                    ?: JSONArray()
-                val playlistUrls = linkedSetOf<String>()
-                val maxRepositories = minOf(repositories.length(), 12)
-                for (i in 0 until maxRepositories) {
-                    val repo = repositories.optJSONObject(i) ?: continue
-                    val fullName = repo.optString("full_name")
-                    val branch = repo.optString("default_branch", "main")
-                    if (fullName.isBlank() || branch.isBlank()) continue
-
-                    val treeUrl = "https://api.github.com/repos/" + fullName +
-                        "/git/trees/" + URLEncoder.encode(branch, "UTF-8") + "?recursive=1"
-                    val tree = org.json.JSONObject(getText(treeUrl)).optJSONArray("tree")
-                        ?: continue
-                    for (j in 0 until tree.length()) {
-                        val item = tree.optJSONObject(j) ?: continue
-                        if (item.optString("type") != "blob") continue
-                        val path = item.optString("path")
-                        val lower = path.lowercase()
-                        if (!(lower.endsWith(".m3u") || lower.endsWith(".m3u8"))) continue
-                        if (listOf("test", "mock", "sample", "adult", "xxx", "premium",
-                                "private", "password", "credential", "account").any { lower.contains(it) }) continue
-                        val encodedPath = path.split("/").joinToString("/") { android.net.Uri.encode(it) }
-                        playlistUrls.add("https://raw.githubusercontent.com/$fullName/$branch/$encodedPath")
-                        if (playlistUrls.size >= 20) break
-                    }
-                    if (playlistUrls.size >= 20) break
-                }
-
-                if (playlistUrls.isEmpty()) {
-                    throw IllegalStateException("لم يُعثر على ملفات M3U مطابقة في نتائج البحث الحالية.")
-                }
-
-                val combined = mutableListOf<Channel>()
-                var failedLists = 0
-                for (address in playlistUrls) {
-                    try {
-                        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
-                            connectTimeout = 10000
-                            readTimeout = 15000
-                            instanceFollowRedirects = true
-                            setRequestProperty("User-Agent", "IPTVFinder/1.0")
-                        }
-                        val body = try {
-                            if (connection.responseCode !in 200..299) throw IllegalStateException("Playlist unavailable")
-                            connection.inputStream.bufferedReader().use { it.readText() }
-                        } finally {
-                            connection.disconnect()
-                        }
-                        var name = "قناة بدون اسم"
-                        body.lineSequence().forEach { raw ->
-                            val line = raw.trim()
-                            if (line.startsWith("#EXTINF", true)) {
-                                name = line.substringAfterLast(",", "قناة بدون اسم").trim()
-                                    .ifBlank { "قناة بدون اسم" }
-                            } else if (line.startsWith("http://") || line.startsWith("https://")) {
-                                combined.add(Channel(name, line))
-                                name = "قناة بدون اسم"
-                            }
-                        }
-                    } catch (_: Exception) {
-                        failedLists++
-                    }
-                }
-
-                val unique = combined.distinctBy { it.url }
-                runOnUiThread {
-                    if (unique.isEmpty()) {
-                        status.text = "عُثر على ${playlistUrls.size} قائمة لكن تعذر استخراج قنوات صالحة."
-                    } else {
-                        showChannels(unique, "GitHub (${playlistUrls.size} قوائم، تعذر ${failedLists})")
-                    }
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    status.text = "تعذر اكتشاف قوائم GitHub: ${e.localizedMessage ?: "خطأ اتصال"}"
+            val unique = combined.distinctBy { it.url }
+            runOnUiThread {
+                if (unique.isEmpty()) {
+                    status.text = "لم يتم تحميل قنوات من المصادر الحالية. نجح $successfulLists من ${playlistSources.size} مصادر؛ تعذر $failedLists. حاول لاحقاً أو استخدم تبديل المصدر."
+                } else {
+                    showChannels(
+                        unique,
+                        "GitHub: $successfulLists مصادر ناجحة، $failedLists متعذرة"
+                    )
                 }
             }
         }
