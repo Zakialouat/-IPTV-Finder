@@ -43,6 +43,10 @@ class MainActivity : Activity() {
     private var currentFallbackUrl: String? = null
     private var fallbackAttempted = false
     private lateinit var playerView: PlayerView
+    private lateinit var screenRoot: LinearLayout
+    private lateinit var fullscreenButton: TextView
+    private var isFullscreen = false
+    private val fullscreenHiddenViews = mutableListOf<android.view.View>()
     private lateinit var playlistInput: EditText
     private lateinit var serverInput: EditText
     private lateinit var usernameInput: EditText
@@ -136,6 +140,7 @@ class MainActivity : Activity() {
                 setStroke(2, Color.argb(85, 124, 103, 255))
             }
         }
+        screenRoot = root
         val heading = TextView(this).apply {
             text = "IPTV Finder"
             textSize = 24f
@@ -247,6 +252,23 @@ class MainActivity : Activity() {
             useController = true
             layoutParams = LinearLayout.LayoutParams(-1, dp(185))
         }
+        fullscreenButton = TextView(this).apply {
+            text = "⛶"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = tr("تكبير الشاشة", "Enter fullscreen")
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.argb(185, 8, 15, 35))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.argb(150, 150, 150, 255))
+            }
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setOnClickListener { toggleFullscreen() }
+        }
+        playerView.addView(fullscreenButton, android.widget.FrameLayout.LayoutParams(
+            dp(48), dp(44), Gravity.TOP or Gravity.END
+        ).apply { setMargins(0, dp(8), dp(8), 0) })
         channelList = ListView(this).apply {
             setBackgroundColor(Color.rgb(28, 34, 44))
         }
@@ -355,7 +377,36 @@ class MainActivity : Activity() {
         // Keep channel search visible on the main screen, outside the hamburger menu.
         root.addView(searchRow)
         root.addView(channelList, LinearLayout.LayoutParams(-1, 0, 1f))
+        fullscreenHiddenViews.clear()
+        fullscreenHiddenViews.addAll(listOf(topBar, menuPanel, status, searchRow, channelList))
         setContentView(root)
+    }
+
+    private fun toggleFullscreen() {
+        if (!::screenRoot.isInitialized || !::playerView.isInitialized) return
+        isFullscreen = !isFullscreen
+        if (isFullscreen) {
+            fullscreenHiddenViews.forEach { it.visibility = android.view.View.GONE }
+            screenRoot.setPadding(0, 0, 0, 0)
+            playerView.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+            window.decorView.systemUiVisibility = (
+                android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
+            fullscreenButton.text = "⤢"
+            fullscreenButton.contentDescription = tr("الخروج من ملء الشاشة", "Exit fullscreen")
+        } else {
+            window.decorView.systemUiVisibility = 0
+            screenRoot.setPadding(dp(16), dp(8), dp(16), dp(8))
+            playerView.layoutParams = LinearLayout.LayoutParams(-1, dp(185))
+            fullscreenHiddenViews.forEach { it.visibility = android.view.View.VISIBLE }
+            fullscreenButton.text = "⛶"
+            fullscreenButton.contentDescription = tr("تكبير الشاشة", "Enter fullscreen")
+        }
     }
 
     private fun fetchRemotePlaylistSources() {
