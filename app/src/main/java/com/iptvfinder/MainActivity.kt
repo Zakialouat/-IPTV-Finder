@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private val visibleChannels = mutableListOf<Channel>()
     private lateinit var status: TextView
     private lateinit var serverCheckStatus: TextView
+    private lateinit var xtreamSourcesSummary: TextView
     private val channels = mutableListOf<Channel>()
     private val channelHealth = mutableMapOf<String, Boolean>()
     private val favoriteChannels = mutableListOf<Channel>()
@@ -313,12 +314,15 @@ class MainActivity : Activity() {
                 textSize = 18f
                 setPadding(8, 10, 8, 6)
             })
-            addView(serverInput, LinearLayout.LayoutParams(-1, dp(46)))
-            addView(usernameInput, LinearLayout.LayoutParams(-1, dp(46)))
-            addView(passwordInput, LinearLayout.LayoutParams(-1, dp(46)))
-            addView(serverRow)
-            addView(serverCheckStatus)
-            addView(xtreamButton, LinearLayout.LayoutParams(-1, dp(48)))
+            xtreamSourcesSummary = TextView(this@MainActivity).apply {
+                text = savedXtreamSources.joinToString("\n") { "• ${it.name}" }
+                    .ifBlank { "لا توجد سيرفرات محفوظة؛ استخدم جلب السيرفرات." }
+                setTextColor(Color.WHITE)
+                textSize = 14f
+                setPadding(dp(8), dp(4), dp(8), dp(8))
+            }
+            addView(xtreamSourcesSummary, LinearLayout.LayoutParams(-1, -2))
+            saveXtreamButton.visibility = android.view.View.GONE
             addView(xtreamSourceRow)
             addView(fetchSourceRow)
             addView(TextView(this@MainActivity).apply {
@@ -512,14 +516,11 @@ class MainActivity : Activity() {
             persistXtreamSources()
             runOnUiThread {
                 status.text = "انتهى الجلب: أضيف/حدّث $imported حساباً، وتعذر فتح $failed مصدر. افحص الحساب قبل التشغيل."
+                xtreamSourcesSummary.text = savedXtreamSources.joinToString("\n") { "• ${it.name}" }
+                    .ifBlank { "لا توجد سيرفرات محفوظة؛ استخدم جلب السيرفرات." }
                 if (savedXtreamSources.isNotEmpty()) {
                     currentXtreamIndex = 0
-                    val first = savedXtreamSources[0]
-                    serverInput.setText(first.server)
-                    usernameInput.setText(first.username)
-                    passwordInput.setText(first.password)
-                    serverCheckStatus.text = "تم استيراد الحسابات؛ اضغط فحص للتحقق من الأول."
-                    serverCheckStatus.setTextColor(Color.YELLOW)
+                    status.text = "تم تحديث قائمة سيرفرات Xtream. اضغط تبديل السيرفر لاختيار سيرفر يعمل."
                 }
             }
         }
