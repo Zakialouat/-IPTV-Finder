@@ -25,7 +25,7 @@ data class XtreamSource(val name: String, val server: String, val username: Stri
 class MainActivity : Activity() {
     companion object {
         private const val PUBLIC_PLAYLIST_URL = "https://iptv-org.github.io/iptv/index.m3u"
-        private val PUBLIC_SOURCES = listOf(
+        private val PUBLIC_SOURCES = mutableListOf(
             "كل القنوات — iptv-org" to "https://iptv-org.github.io/iptv/index.m3u",
             "Free-TV — قنوات مجانية رسمية" to "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
             "قنوات المغرب" to "https://iptv-org.github.io/iptv/countries/ma.m3u",
@@ -61,8 +61,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         loadSavedXtreamSources()
         buildScreen()
-        // Refresh the remote Xtream catalog whenever the app starts.
+        // Refresh both remote catalogs whenever the app starts.
         fetchXtreamSources()
+        fetchRemotePlaylistSources()
         player = ExoPlayer.Builder(this).build().also { exoPlayer ->
             playerView.player = exoPlayer
             exoPlayer.addListener(object : Player.Listener {
@@ -273,6 +274,37 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+
+    private fun fetchRemotePlaylistSources() {
+        val catalogUrl = "https://raw.githubusercontent.com/Zakialouat/-IPTV-Finder/main/playlist-sources.json"
+        executor.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(catalogUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "IPTVFinder/1.0")
+                }
+                if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP " + connection.responseCode)
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                val array = org.json.JSONObject(body).optJSONArray("sources") ?: JSONArray()
+                val additions = mutableListOf<Pair<String, String>>()
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    val name = item.optString("name").trim()
+                    val address = item.optString("url").trim()
+                    if (name.isNotBlank() && (address.startsWith("https://") || address.startsWith("http://"))) additions.add(name to address)
+                }
+                runOnUiThread {
+                    additions.forEach { source -> if (PUBLIC_SOURCES.none { it.second == source.second }) PUBLIC_SOURCES.add(source) }
+                    status.text = "✓ تم تحديث مصادر القنوات: " + PUBLIC_SOURCES.size + " مصدر متاح."
+                }
+            } catch (_: Exception) {
+                runOnUiThread { status.text = "تعذر تحديث فهرس المصادر؛ ستُستخدم المصادر المدمجة." }
+            } finally { connection?.disconnect() }
+        }
+    }
 
     private fun addXtreamSourceUrl() {
         val input = EditText(this).apply {
