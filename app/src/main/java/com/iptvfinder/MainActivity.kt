@@ -63,6 +63,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         loadSavedXtreamSources()
+        loadChannelCollections()
         buildScreen()
         // Refresh both remote catalogs whenever the app starts.
         fetchXtreamSources()
@@ -214,7 +215,7 @@ class MainActivity : Activity() {
         addTileRow(listOf(
             tile("⌕", "اكتشاف قوائم\nGitHub", intArrayOf(Color.rgb(105, 0, 210), Color.rgb(35, 10, 100))) { discoverGitHubPlaylists() },
             tile("▤", "إضافة سيرفر\nيدوياً", intArrayOf(Color.rgb(0, 95, 210), Color.rgb(5, 25, 100))) { serverInput.requestFocus(); serverInput.setSelection(serverInput.text.length) },
-            tile("★", "المفضلة", intArrayOf(Color.rgb(105, 0, 180), Color.rgb(35, 10, 95))) { status.text = "أضف القنوات إلى المفضلة من قائمة القنوات." }
+            tile("★", "المفضلة", intArrayOf(Color.rgb(105, 0, 180), Color.rgb(35, 10, 95))) { showFavorites() }
         ))
         addTileRow(listOf(
             tile("⟳", "تحديث القوائم", intArrayOf(Color.rgb(0, 160, 150), Color.rgb(0, 55, 90))) { loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL }) },
@@ -313,17 +314,41 @@ class MainActivity : Activity() {
         channelList = ListView(this).apply { setBackgroundColor(Color.rgb(13, 20, 42)) }
         page.addView(channelList, LinearLayout.LayoutParams(-1, dp(300)))
 
-        val nav = TextView(this).apply {
-            text = "⌂  الرئيسية          ▤  القوائم          ★  المفضلة          ◷  السجل          •••  المزيد"
-            textSize = 12f
-            setTextColor(Color.rgb(205, 195, 255))
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(14), 0, dp(8))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.rgb(5, 10, 35))
                 setStroke(dp(1), Color.rgb(80, 55, 160))
                 cornerRadius = dp(18).toFloat()
             }
+        }
+        fun navAction(label: String, action: () -> Unit) {
+            val item = TextView(this).apply {
+                text = label
+                textSize = 11f
+                setTextColor(Color.rgb(220, 210, 255))
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(3), dp(8), dp(3), dp(8))
+                setOnClickListener { action() }
+            }
+            nav.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        navAction("⌂\nالرئيسية") { scroll.smoothScrollTo(0, 0); status.text = "الصفحة الرئيسية" }
+        navAction("▤\nالقوائم") { restoreAllChannels(); channelList.requestFocus(); scroll.post { scroll.smoothScrollTo(0, channelList.top) } }
+        navAction("★\nالمفضلة") { showFavorites(); scroll.post { scroll.smoothScrollTo(0, channelList.top) } }
+        navAction("◷\nالسجل") { showHistory(); scroll.post { scroll.smoothScrollTo(0, channelList.top) } }
+        navAction("•••\nالمزيد") {
+            android.app.AlertDialog.Builder(this).setTitle("المزيد")
+                .setItems(arrayOf("حول التطبيق", "تحديث القوائم", "جلب سيرفرات Xtream")) { _, which ->
+                    when (which) {
+                        0 -> status.text = "IPTV Finder — اكتشاف وتشغيل قوائم IPTV."
+                        1 -> loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL })
+                        2 -> fetchXtreamSources()
+                    }
+                }.show()
         }
         page.addView(nav, LinearLayout.LayoutParams(-1, dp(58)).apply { setMargins(0, dp(12), 0, 0) })
         scroll.addView(page)
@@ -924,6 +949,10 @@ class MainActivity : Activity() {
             channelList.setOnItemClickListener { _, _, position, _ ->
                 if (position in visibleChannels.indices) playChannel(visibleChannels[position])
             }
+            channelList.setOnItemLongClickListener { _, _, position, _ ->
+                if (position in visibleChannels.indices) toggleFavorite(visibleChannels[position])
+                true
+            }
         }
     }
 
@@ -1017,6 +1046,7 @@ class MainActivity : Activity() {
     }
 
     private fun playChannel(channel: Channel) {
+        addToPlaybackHistory(channel)
         status.text = "جارٍ تشغيل: ${channel.name}"
         currentFallbackUrl = channel.fallbackUrl
         fallbackAttempted = false
@@ -1039,6 +1069,99 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             status.text = "حدث خطأ أثناء تشغيل القناة: ${e.localizedMessage ?: "رابط غير صالح"}"
         }
+    }
+
+    private fun channelCollectionJson(items: List<Channel>): String {
+        val array = JSONArray()
+        items.forEach { channel ->
+            array.put(org.json.JSONObject().apply {
+                put("name", channel.name)
+                put("url", channel.url)
+                put("fallbackUrl", channel.fallbackUrl ?: "")
+            })
+        }
+        return array.toString()
+    }
+
+    private fun parseChannelCollection(raw: String?): List<Channel> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val name = item.optString("name").trim()
+                val url = item.optString("url").trim()
+                if (name.isBlank() || !(url.startsWith("http://") || url.startsWith("https://"))) null
+                else Channel(name, url, item.optString("fallbackUrl").takeIf { it.isNotBlank() })
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    private fun loadChannelCollections() {
+        val prefs = getSharedPreferences("iptv_finder", MODE_PRIVATE)
+        favoriteChannels.clear()
+        favoriteChannels.addAll(parseChannelCollection(prefs.getString("favorite_channels", "[]")))
+        playbackHistory.clear()
+        playbackHistory.addAll(parseChannelCollection(prefs.getString("playback_history", "[]")))
+    }
+
+    private fun persistChannelCollections() {
+        getSharedPreferences("iptv_finder", MODE_PRIVATE).edit()
+            .putString("favorite_channels", channelCollectionJson(favoriteChannels))
+            .putString("playback_history", channelCollectionJson(playbackHistory))
+            .apply()
+    }
+
+    private fun refreshChannelDisplay(items: List<Channel>, emptyMessage: String) {
+        visibleChannels.clear()
+        visibleChannels.addAll(items)
+        if (!::channelAdapter.isInitialized) {
+            channelAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, visibleChannels.map { channelLabel(it) })
+            channelList.adapter = channelAdapter
+        } else {
+            channelAdapter.clear()
+            channelAdapter.addAll(visibleChannels.map { channelLabel(it) })
+            channelAdapter.notifyDataSetChanged()
+        }
+        status.text = if (items.isEmpty()) emptyMessage else "عدد القنوات المعروضة: ${items.size} — اضغط للتشغيل واضغط مطولاً لإدارة المفضلة."
+    }
+
+    private fun restoreAllChannels() {
+        refreshChannelDisplay(channels, "حمّل قائمة M3U أو سجّل الدخول إلى Xtream لعرض القنوات.")
+    }
+
+    private fun showFavorites() {
+        refreshChannelDisplay(favoriteChannels, "لا توجد قنوات في المفضلة بعد. اضغط مطولاً على أي قناة لإضافتها.")
+    }
+
+    private fun showHistory() {
+        refreshChannelDisplay(playbackHistory, "سجل المشاهدة فارغ حتى الآن.")
+    }
+
+    private fun toggleFavorite(channel: Channel) {
+        val existing = favoriteChannels.indexOfFirst { it.url == channel.url }
+        if (existing >= 0) {
+            favoriteChannels.removeAt(existing)
+            status.text = "تمت إزالة ${channel.name} من المفضلة."
+        } else {
+            favoriteChannels.add(0, channel)
+            status.text = "★ تمت إضافة ${channel.name} إلى المفضلة."
+        }
+        persistChannelCollections()
+        if (visibleChannels !== channels) {
+            if (favoriteChannels.any { it.url == channel.url } || existing >= 0) showFavorites()
+        } else {
+            channelAdapter.clear()
+            channelAdapter.addAll(visibleChannels.map { channelLabel(it) })
+            channelAdapter.notifyDataSetChanged()
+        }
+    }
+
+    private fun addToPlaybackHistory(channel: Channel) {
+        playbackHistory.removeAll { it.url == channel.url }
+        playbackHistory.add(0, channel)
+        while (playbackHistory.size > 100) playbackHistory.removeAt(playbackHistory.lastIndex)
+        persistChannelCollections()
     }
 
     private fun dp(value: Int): Int =
