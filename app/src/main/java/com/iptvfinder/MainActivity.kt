@@ -14,6 +14,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
@@ -46,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var playerView: PlayerView
     private lateinit var screenRoot: LinearLayout
     private lateinit var fullscreenButton: TextView
+    private lateinit var aspectButton: TextView
     private var isFullscreen = false
     private val fullscreenHiddenViews = mutableListOf<android.view.View>()
     private lateinit var playlistInput: EditText
@@ -270,6 +272,22 @@ class MainActivity : Activity() {
         playerView.addView(fullscreenButton, android.widget.FrameLayout.LayoutParams(
             dp(48), dp(44), Gravity.TOP or Gravity.END
         ).apply { setMargins(0, dp(8), dp(8), 0) })
+        aspectButton = TextView(this).apply {
+            text = "▭"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = tr("تغيير أبعاد الصورة", "Change video aspect")
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.argb(185, 8, 15, 35))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.argb(150, 150, 150, 255))
+            }
+            setOnClickListener { showAspectRatioMenu() }
+        }
+        playerView.addView(aspectButton, android.widget.FrameLayout.LayoutParams(
+            dp(48), dp(44), Gravity.TOP or Gravity.START
+        ).apply { setMargins(dp(8), dp(8), 0, 0) })
         channelList = ListView(this).apply {
             setBackgroundColor(Color.rgb(28, 34, 44))
         }
@@ -381,6 +399,23 @@ class MainActivity : Activity() {
         fullscreenHiddenViews.clear()
         fullscreenHiddenViews.addAll(listOf(topBar, menuPanel, status, searchRow, channelList))
         setContentView(root)
+    }
+
+    private fun showAspectRatioMenu() {
+        val popup = PopupMenu(this, aspectButton)
+        val modes = listOf(
+            tr("تلقائي / احتواء", "Fit / Original") to AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            tr("ملء مع قص الأطراف", "Fill / Crop edges") to AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+            tr("تمديد الصورة", "Stretch image") to AspectRatioFrameLayout.RESIZE_MODE_FILL,
+            tr("تثبيت العرض", "Fixed width") to AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH,
+            tr("تثبيت الارتفاع", "Fixed height") to AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT
+        )
+        modes.forEachIndexed { index, item -> popup.menu.add(0, index, index, item.first) }
+        popup.setOnMenuItemClickListener { item ->
+            playerView.resizeMode = modes[item.itemId].second
+            true
+        }
+        popup.show()
     }
 
     private fun toggleFullscreen() {
