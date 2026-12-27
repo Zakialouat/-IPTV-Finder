@@ -471,6 +471,21 @@ class MainActivity : Activity() {
                 }
             }
         } catch (_: Exception) { savedXtreamSources.clear() }
+
+        // User-provided Xtream account is bundled locally so it remains available
+        // even if the remote GitHub catalog becomes private or unreachable.
+        val bundledSource = XtreamSource(
+            "caffe.link — Xtream Codes",
+            "http://caffe.link:25461",
+            "65juricaspoljar",
+            "W2SC6bKvAqmU"
+        )
+        if (savedXtreamSources.none {
+                it.server == bundledSource.server && it.username == bundledSource.username
+            }) {
+            savedXtreamSources.add(bundledSource)
+            persistXtreamSources()
+        }
     }
 
     private fun persistXtreamSources() {
