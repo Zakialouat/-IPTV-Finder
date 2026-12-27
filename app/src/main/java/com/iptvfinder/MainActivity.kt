@@ -478,7 +478,20 @@ class MainActivity : Activity() {
                         val item = json.optJSONObject(i) ?: continue
                         val id = item.optString("stream_id")
                         val name = item.optString("name", "قناة بدون اسم")
-                        if (id.isNotBlank()) parsed.add(Channel(name, "$base/live/$user/$pass/$id.ts"))
+                        if (id.isNotBlank()) {
+                            val direct = item.optString("direct_source", "").trim()
+                            val streamType = item.optString("stream_type", "live").ifBlank { "live" }
+                            val extension = item.optString("container_extension", "ts")
+                                .trim().removePrefix(".").ifBlank { "ts" }
+                            val pathUser = android.net.Uri.encode(source.username)
+                            val pathPass = android.net.Uri.encode(source.password)
+                            val streamUrl = if (direct.startsWith("http://") || direct.startsWith("https://")) {
+                                direct
+                            } else {
+                                "$base/$streamType/$pathUser/$pathPass/${android.net.Uri.encode(id)}.$extension"
+                            }
+                            parsed.add(Channel(name, streamUrl))
+                        }
                     }
                     if (parsed.isNotEmpty()) {
                         selectedIndex = index
@@ -600,7 +613,18 @@ class MainActivity : Activity() {
                     val id = item.optString("stream_id")
                     val name = item.optString("name", "قناة بدون اسم")
                     if (id.isNotBlank()) {
-                        parsed.add(Channel(name, "$base/live/$user/$pass/$id.ts"))
+                        val direct = item.optString("direct_source", "").trim()
+                        val streamType = item.optString("stream_type", "live").ifBlank { "live" }
+                        val extension = item.optString("container_extension", "ts")
+                            .trim().removePrefix(".").ifBlank { "ts" }
+                        val pathUser = android.net.Uri.encode(username)
+                        val pathPass = android.net.Uri.encode(password)
+                        val streamUrl = if (direct.startsWith("http://") || direct.startsWith("https://")) {
+                            direct
+                        } else {
+                            "$base/$streamType/$pathUser/$pathPass/${android.net.Uri.encode(id)}.$extension"
+                        }
+                        parsed.add(Channel(name, streamUrl))
                     }
                 }
                 showChannels(parsed, "Xtream Codes")
