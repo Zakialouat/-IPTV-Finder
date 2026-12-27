@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-27",
+  "description": "Remote catalog of public M3U playlists. Update this file to add or remove playlists without releasing a new Android app.",
+  "sources": [
+    {
+      "name": "قنوات فرنسا",
+      "url": "https://iptv-org.github.io/iptv/countries/fr.m3u"
+    },
+    {
+      "name": "قنوات بريطانيا",
+      "url": "https://iptv-org.github.io/iptv/countries/gb.m3u"
+    },
+    {
+      "name": "قنوات الولايات المتحدة",
+      "url": "https://iptv-org.github.io/iptv/countries/us.m3u"
+    },
+    {
+      "name": "قنوات إسبانيا",
+      "url": "https://iptv-org.github.io/iptv/countries/es.m3u"
+    },
+    {
+      "name": "قنوات ألمانيا",
+      "url": "https://iptv-org.github.io/iptv/countries/de.m3u"
+    },
+    {
+      "name": "قنوات الأطفال",
+      "url": "https://iptv-org.github.io/iptv/categories/kids.m3u"
+    },
+    {
+      "name": "قنوات الموسيقى",
+      "url": "https://iptv-org.github.io/iptv/categories/music.m3u"
+    },
+    {
+      "name": "قنوات الوثائقيات",
+      "url": "https://iptv-org.github.io/iptv/categories/documentary.m3u"
+    }
+  ]
+}
