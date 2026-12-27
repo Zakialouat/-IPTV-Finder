@@ -61,6 +61,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         loadSavedXtreamSources()
         buildScreen()
+        // Refresh the remote Xtream catalog whenever the app starts.
+        fetchXtreamSources()
         player = ExoPlayer.Builder(this).build().also { exoPlayer ->
             playerView.player = exoPlayer
             exoPlayer.addListener(object : Player.Listener {
