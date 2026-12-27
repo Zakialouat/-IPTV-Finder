@@ -304,6 +304,9 @@ class MainActivity : Activity() {
     }
 
     private fun loadXtreamSourceUrls() {
+        // Remote catalog is maintained separately from the Android application.
+        val remoteCatalog = "https://raw.githubusercontent.com/Zakialouat/-IPTV-Finder/main/xtream-sources.json"
+        if (!xtreamSourceUrls.contains(remoteCatalog)) xtreamSourceUrls.add(remoteCatalog)
         try {
             val raw = getSharedPreferences("iptv_finder", MODE_PRIVATE)
                 .getString("xtream_source_urls", "[]") ?: "[]"
