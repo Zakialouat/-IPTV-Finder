@@ -1,7 +1,7 @@
 {
-  "version": 2,
+  "version": 3,
   "updated_at": "2026-12-27",
-  "description": "Remote M3U playlist catalog, including the user-authorized playlist source.",
+  "description": "Remote M3U playlist catalog.",
   "sources": [
     {
       "name": "قنوات فرنسا",
@@ -34,10 +34,6 @@
     {
       "name": "قنوات الوثائقيات",
       "url": "https://iptv-org.github.io/iptv/categories/documentary.m3u"
-    },
-    {
-      "name": "سيرفر caffe.link — M3U Plus",
-      "url": "http://caffe.link:25461/get.php?username=65juricaspoljar&password=W2SC6bKvAqmU&type=m3u_plus&output=ts"
     }
   ]
 }
