@@ -41,8 +41,11 @@ class MainActivity : Activity() {
     companion object {
         private const val PUBLIC_PLAYLIST_URL = "https://iptv-org.github.io/iptv/index.m3u"
         private val PUBLIC_SOURCES = listOf(
-            "كل القنوات" to "https://iptv-org.github.io/iptv/index.m3u",
+            "كل القنوات — iptv-org" to "https://iptv-org.github.io/iptv/index.m3u",
+            "Free-TV — قنوات مجانية رسمية" to "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
             "قنوات المغرب" to "https://iptv-org.github.io/iptv/countries/ma.m3u",
+            "المغرب العربي" to "https://iptv-org.github.io/iptv/regions/maghreb.m3u",
+            "العالم العربي" to "https://iptv-org.github.io/iptv/regions/arab.m3u",
             "قنوات الأخبار" to "https://iptv-org.github.io/iptv/categories/news.m3u",
             "قنوات الرياضة" to "https://iptv-org.github.io/iptv/categories/sports.m3u"
         )
