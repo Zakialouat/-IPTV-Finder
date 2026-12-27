@@ -36,6 +36,9 @@ class MainActivity : Activity() {
         )
     }
 
+    private var isEnglish = false
+    private fun tr(ar: String, en: String): String = if (isEnglish) en else ar
+
     private var player: ExoPlayer? = null
     private var currentFallbackUrl: String? = null
     private var fallbackAttempted = false
@@ -64,6 +67,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isEnglish = getSharedPreferences("iptv_finder", MODE_PRIVATE).getBoolean("english_ui", false)
+        window.statusBarColor = Color.rgb(3, 7, 25)
+        window.navigationBarColor = Color.rgb(3, 7, 25)
+        window.decorView.systemUiVisibility = 0
         loadSavedXtreamSources()
         loadChannelCollections()
         buildScreen()
@@ -117,7 +124,8 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 12, 16, 8)
+            fitsSystemWindows = true
+            setPadding(16, 8, 16, 8)
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.rgb(3, 7, 25), Color.rgb(16, 16, 74), Color.rgb(7, 29, 53))
@@ -133,12 +141,12 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 4, 0, 8)
         }
-        serverInput = field("رابط السيرفر، مثال: https://example.com")
-        usernameInput = field("اسم المستخدم")
-        passwordInput = field("كلمة المرور", secret = true)
-        playlistInput = field("أو رابط قائمة M3U المصرّح بها")
+        serverInput = field(tr("رابط السيرفر، مثال: https://example.com", "Server URL, e.g. https://example.com"))
+        usernameInput = field(tr("اسم المستخدم", "Username"))
+        passwordInput = field(tr("كلمة المرور", "Password"), secret = true)
+        playlistInput = field(tr("أو رابط قائمة M3U المصرّح بها", "Or authorized M3U playlist URL"))
         serverCheckStatus = TextView(this).apply {
-            text = "لم يتم فحص السيرفر بعد"
+            text = tr("لم يتم فحص السيرفر بعد", "Server not checked yet")
             setTextColor(Color.LTGRAY)
             textSize = 13f
             setPadding(4, 2, 4, 6)
@@ -200,19 +208,19 @@ class MainActivity : Activity() {
             addView(fetchSourcesButton, LinearLayout.LayoutParams(0, dp(48), 1f))
         }
         val m3uButton = Button(this).apply {
-            text = "تحديث القنوات المفتوحة"
+            text = tr("تحديث القنوات المفتوحة", "Refresh free channels")
             setOnClickListener { loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL }) }
         }
         val githubDiscoverButton = Button(this).apply {
-            text = "🌐 اكتشاف قوائم GitHub"
+            text = tr("🌐 اكتشاف قوائم GitHub", "🌐 Discover GitHub playlists")
             setOnClickListener { discoverGitHubPlaylists() }
         }
         val checkChannelsButton = Button(this).apply {
-            text = "🧪 فحص روابط القنوات"
+            text = tr("🧪 فحص روابط القنوات", "🧪 Check channel links")
             setOnClickListener { checkLoadedChannelLinks() }
         }
         val switchSourceButton = Button(this).apply {
-            text = "🔄 تبديل المصدر"
+            text = tr("🔄 تبديل المصدر", "🔄 Switch source")
             setOnClickListener {
                 currentSourceIndex = (currentSourceIndex + 1) % PUBLIC_SOURCES.size
                 val source = PUBLIC_SOURCES[currentSourceIndex]
@@ -240,7 +248,7 @@ class MainActivity : Activity() {
         channelList = ListView(this).apply {
             setBackgroundColor(Color.rgb(28, 34, 44))
         }
-        channelSearchInput = field("ابحث عن قناة بالاسم").apply {
+        channelSearchInput = field(tr("ابحث عن قناة بالاسم", "Search channels by name")).apply {
             visibility = android.view.View.GONE
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -255,8 +263,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val searchButton = Button(this).apply {
-            text = "🔍 بحث"
-            contentDescription = "البحث عن قناة"
+            text = tr("🔍 بحث", "🔍 Search")
+            contentDescription = tr("البحث عن قناة", "Search channels")
             setOnClickListener {
                 channelSearchInput.visibility =
                     if (channelSearchInput.visibility == android.view.View.VISIBLE) android.view.View.GONE
@@ -288,6 +296,15 @@ class MainActivity : Activity() {
             setPadding(dp(12), 0, dp(8), 0)
         }
         topBar.addView(menuButton, LinearLayout.LayoutParams(dp(56), dp(48)))
+        val languageButton = Button(this).apply {
+            text = if (isEnglish) "عربي" else "EN"
+            setOnClickListener {
+                isEnglish = !isEnglish
+                getSharedPreferences("iptv_finder", MODE_PRIVATE).edit().putBoolean("english_ui", isEnglish).apply()
+                recreate()
+            }
+        }
+        topBar.addView(languageButton, LinearLayout.LayoutParams(dp(64), dp(44)))
         val menuContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(playlistInput, LinearLayout.LayoutParams(-1, dp(46)))
@@ -307,7 +324,7 @@ class MainActivity : Activity() {
             menuButton.contentDescription = if (opening) "إغلاق القائمة" else "فتح القائمة"
         }
         root.addView(topBar)
-        root.addView(menuPanel, LinearLayout.LayoutParams(-1, dp(250)))
+        root.addView(menuPanel, LinearLayout.LayoutParams(-1, dp(190)))
         root.addView(status)
         root.addView(playerView)
         // Keep channel search visible on the main screen, outside the hamburger menu.
