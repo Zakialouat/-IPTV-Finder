@@ -286,11 +286,6 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             contentDescription = "فتح القائمة"
             setPadding(dp(12), 0, dp(8), 0)
-            setOnClickListener {
-                val opening = menuPanel.visibility != android.view.View.VISIBLE
-                menuPanel.visibility = if (opening) android.view.View.VISIBLE else android.view.View.GONE
-                contentDescription = if (opening) "إغلاق القائمة" else "فتح القائمة"
-            }
         }
         topBar.addView(menuButton, LinearLayout.LayoutParams(dp(56), dp(48)))
         val menuContent = LinearLayout(this).apply {
@@ -313,6 +308,11 @@ class MainActivity : Activity() {
             isFillViewport = true
             setBackgroundColor(Color.rgb(12, 19, 43))
             addView(menuContent)
+        }
+        menuButton.setOnClickListener {
+            val opening = menuPanel.visibility != android.view.View.VISIBLE
+            menuPanel.visibility = if (opening) android.view.View.VISIBLE else android.view.View.GONE
+            menuButton.contentDescription = if (opening) "إغلاق القائمة" else "فتح القائمة"
         }
         root.addView(topBar)
         root.addView(menuPanel, LinearLayout.LayoutParams(-1, dp(250)))
