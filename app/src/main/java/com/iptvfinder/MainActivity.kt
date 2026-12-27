@@ -115,189 +115,131 @@ class MainActivity : Activity() {
         }
 
     private fun buildScreen() {
-        val page = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(18))
+            setPadding(16, 12, 16, 8)
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(3, 7, 25), Color.rgb(13, 17, 55), Color.rgb(7, 25, 48))
-            )
+                intArrayOf(Color.rgb(3, 7, 25), Color.rgb(16, 16, 74), Color.rgb(7, 29, 53))
+            ).apply {
+                cornerRadius = 28f
+                setStroke(2, Color.argb(85, 124, 103, 255))
+            }
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
         val heading = TextView(this).apply {
             text = "IPTV Finder"
-            textSize = 30f
-            setTypeface(null, android.graphics.Typeface.BOLD_ITALIC)
+            textSize = 24f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(2))
+            setPadding(0, 4, 0, 8)
         }
-        val tagline = TextView(this).apply {
-            text = "ابحث .. اكتشف .. استمتع"
-            textSize = 16f
-            setTextColor(Color.rgb(85, 205, 255))
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(12))
-        }
-        val hero = TextView(this).apply {
-            text = "▶   أفضل قوائم IPTV من مصادر موثوقة\nبجودة عالية"
-            textSize = 21f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(24), dp(12), dp(24))
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(5, 35, 105), Color.rgb(35, 10, 105), Color.rgb(5, 70, 105))
-            ).apply {
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.rgb(30, 170, 255))
-            }
-        }
-        fun sectionTitle(label: String) = TextView(this).apply {
-            text = label
-            textSize = 17f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            setPadding(dp(4), dp(16), dp(4), dp(8))
-        }
-        fun tile(symbol: String, label: String, colors: IntArray, action: () -> Unit): LinearLayout {
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(5), dp(10), dp(5), dp(10))
-                background = android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors
-                ).apply {
-                    cornerRadius = dp(24).toFloat()
-                    setStroke(dp(2), Color.argb(210, 95, 125, 255))
-                }
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { action() }
-            }
-            val glyph = TextView(this).apply {
-                text = symbol
-                textSize = 38f
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-            }
-            val caption = TextView(this).apply {
-                text = label
-                textSize = 14f
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding(0, dp(6), 0, 0)
-            }
-            glyph.isClickable = false
-            glyph.isFocusable = false
-            caption.isClickable = false
-            caption.isFocusable = false
-            card.addView(glyph)
-            card.addView(caption)
-            return card
-        }
-        fun addTileRow(items: List<LinearLayout>) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-            }
-            items.forEach { item ->
-                row.addView(item, LinearLayout.LayoutParams(0, dp(112), 1f).apply {
-                    setMargins(dp(4), dp(4), dp(4), dp(4))
-                })
-            }
-            page.addView(row)
-        }
-
-        page.addView(heading)
-        page.addView(tagline)
-        page.addView(hero, LinearLayout.LayoutParams(-1, dp(142)).apply {
-            setMargins(0, dp(4), 0, dp(10))
-        })
-        page.addView(sectionTitle("الخدمات الرئيسية"))
-        addTileRow(listOf(
-            tile("⌕", "اكتشاف قوائم\nGitHub", intArrayOf(Color.rgb(105, 0, 210), Color.rgb(35, 10, 100))) { discoverGitHubPlaylists() },
-            tile("▤", "إضافة سيرفر\nيدوياً", intArrayOf(Color.rgb(0, 95, 210), Color.rgb(5, 25, 100))) { scroll.post { scroll.smoothScrollTo(0, serverInput.top); serverInput.requestFocus(); serverInput.setSelection(serverInput.text.length) } },
-            tile("★", "المفضلة", intArrayOf(Color.rgb(105, 0, 180), Color.rgb(35, 10, 95))) { showFavorites() }
-        ))
-        addTileRow(listOf(
-            tile("⟳", "تحديث القوائم", intArrayOf(Color.rgb(0, 160, 150), Color.rgb(0, 55, 90))) { loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL }); scroll.post { scroll.smoothScrollTo(0, channelList.top) } },
-            tile("▷", "مشغل IPTV", intArrayOf(Color.rgb(205, 105, 0), Color.rgb(95, 35, 0))) { scroll.post { scroll.smoothScrollTo(0, playerView.top); playerView.requestFocus() } },
-            tile("ⓘ", "حول التطبيق", intArrayOf(Color.rgb(80, 150, 0), Color.rgb(15, 75, 20))) { android.app.AlertDialog.Builder(this).setTitle("حول IPTV Finder").setMessage("تطبيق لاكتشاف قوائم M3U وإدارة مصادر Xtream وتشغيل القنوات التي تملك حق الوصول إليها.\n\nاضغط على قناة لتشغيلها، واضغط مطولاً لإضافتها أو إزالتها من المفضلة.").setPositiveButton("حسناً", null).show() }
-        ))
-
-        page.addView(sectionTitle("إعدادات Xtream Codes"))
         serverInput = field("رابط السيرفر، مثال: https://example.com")
         usernameInput = field("اسم المستخدم")
         passwordInput = field("كلمة المرور", secret = true)
-        playlistInput = field("رابط قائمة M3U المصرّح بها")
+        playlistInput = field("أو رابط قائمة M3U المصرّح بها")
         serverCheckStatus = TextView(this).apply {
             text = "لم يتم فحص السيرفر بعد"
             setTextColor(Color.LTGRAY)
             textSize = 13f
-            setPadding(dp(4), dp(4), dp(4), dp(6))
+            setPadding(4, 2, 4, 6)
         }
-        fun styleInput(view: EditText) {
-            view.background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(18, 27, 58))
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.rgb(55, 115, 205))
+        val serverRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val checkServerButton = Button(this).apply {
+            text = "🔍 فحص"
+            setOnClickListener {
+                checkXtreamServer(
+                    serverInput.text.toString().trim(),
+                    usernameInput.text.toString().trim(),
+                    passwordInput.text.toString()
+                )
             }
         }
-        listOf(serverInput, usernameInput, passwordInput, playlistInput).forEach {
-            styleInput(it)
-            page.addView(it, LinearLayout.LayoutParams(-1, dp(48)).apply {
-                setMargins(0, dp(4), 0, dp(4))
-            })
+        serverRow.addView(serverInput, LinearLayout.LayoutParams(0, dp(46), 1f))
+        serverRow.addView(checkServerButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(46)
+        ))
+        val xtreamButton = Button(this).apply {
+            text = "دخول Xtream Codes"
+            setOnClickListener {
+                loadXtream(
+                    serverInput.text.toString().trim(),
+                    usernameInput.text.toString().trim(),
+                    passwordInput.text.toString()
+                )
+            }
         }
-        page.addView(serverCheckStatus)
-        fun actionButton(label: String, action: () -> Unit) = Button(this).apply {
-            text = label
-            setTextColor(Color.WHITE)
-            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(35, 65, 145)))
-            setOnClickListener { action() }
+        val saveXtreamButton = Button(this).apply {
+            text = "💾 حفظ السيرفر"
+            setOnClickListener { saveCurrentXtreamSource() }
         }
-        val checkServerButton = actionButton("⌕ فحص السيرفر") {
-            checkXtreamServer(serverInput.text.toString().trim(), usernameInput.text.toString().trim(), passwordInput.text.toString())
+        val switchXtreamButton = Button(this).apply {
+            text = "🔄 تبديل سيرفر Xtream"
+            setOnClickListener { switchNextXtreamSource() }
         }
-        val xtreamButton = actionButton("دخول Xtream Codes") {
-            loadXtream(serverInput.text.toString().trim(), usernameInput.text.toString().trim(), passwordInput.text.toString())
+        val manageSourcesButton = Button(this).apply {
+            text = "➕ مصادر الجلب"
+            setOnClickListener { addXtreamSourceUrl() }
         }
-        val saveXtreamButton = actionButton("حفظ السيرفر") { saveCurrentXtreamSource() }
-        val switchXtreamButton = actionButton("تبديل سيرفر Xtream") { switchNextXtreamSource() }
-        val manageSourcesButton = actionButton("مصادر الجلب") { addXtreamSourceUrl() }
-        val fetchSourcesButton = actionButton("جلب السيرفرات") { fetchXtreamSources() }
-        listOf(checkServerButton, xtreamButton, saveXtreamButton, switchXtreamButton, manageSourcesButton, fetchSourcesButton).forEach {
-            page.addView(it, LinearLayout.LayoutParams(-1, dp(46)).apply { setMargins(0, dp(3), 0, dp(3)) })
+        val fetchSourcesButton = Button(this).apply {
+            text = "📥 جلب السيرفرات"
+            setOnClickListener { fetchXtreamSources() }
         }
-
-        page.addView(sectionTitle("قوائم M3U"))
-        page.addView(actionButton("تحديث القنوات المفتوحة") {
-            loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL })
-        })
-        page.addView(actionButton("تبديل مصدر القنوات") {
-            currentSourceIndex = (currentSourceIndex + 1) % PUBLIC_SOURCES.size
-            val source = PUBLIC_SOURCES[currentSourceIndex]
-            playlistInput.setText(source.second)
-            status.text = "تم اختيار المصدر: ${source.first}"
-            loadPlaylist(source.second)
-        })
-        page.addView(actionButton("فحص روابط القنوات") { checkLoadedChannelLinks() })
+        val xtreamSourceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(saveXtreamButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(switchXtreamButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
+        val fetchSourceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(manageSourcesButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(fetchSourcesButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
+        val m3uButton = Button(this).apply {
+            text = "تحديث القنوات المفتوحة"
+            setOnClickListener { loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL }) }
+        }
+        val githubDiscoverButton = Button(this).apply {
+            text = "🌐 اكتشاف قوائم GitHub"
+            setOnClickListener { discoverGitHubPlaylists() }
+        }
+        val checkChannelsButton = Button(this).apply {
+            text = "🧪 فحص روابط القنوات"
+            setOnClickListener { checkLoadedChannelLinks() }
+        }
+        val switchSourceButton = Button(this).apply {
+            text = "🔄 تبديل المصدر"
+            setOnClickListener {
+                currentSourceIndex = (currentSourceIndex + 1) % PUBLIC_SOURCES.size
+                val source = PUBLIC_SOURCES[currentSourceIndex]
+                playlistInput.setText(source.second)
+                status.text = "تم اختيار المصدر: ${source.first}"
+                loadPlaylist(source.second)
+            }
+        }
+        val sourceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(m3uButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(switchSourceButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
         status = TextView(this).apply {
-            text = "ابدأ بالقنوات المفتوحة، أو أدخل بيانات Xtream التي تملك حق استخدامها."
+            text = "ابدأ بالقنوات المفتوحة، أو أدخل بيانات Xtream التي تملك حق استخدامها وأضف مصادر حسابات موثوقة."
             setTextColor(Color.LTGRAY)
-            textSize = 13f
-            setPadding(dp(4), dp(10), dp(4), dp(8))
+            textSize = 12f
+            setPadding(4, 4, 4, 6)
         }
-        page.addView(status)
         playerView = PlayerView(this).apply {
             useController = true
-            layoutParams = LinearLayout.LayoutParams(-1, dp(205))
+            layoutParams = LinearLayout.LayoutParams(-1, dp(185))
         }
-        page.addView(playerView)
+        channelList = ListView(this).apply {
+            setBackgroundColor(Color.rgb(28, 34, 44))
+        }
         channelSearchInput = field("ابحث عن قناة بالاسم").apply {
             visibility = android.view.View.GONE
             addTextChangedListener(object : TextWatcher {
@@ -308,57 +250,45 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(s: Editable?) {}
             })
         }
-        val searchButton = actionButton("⌕ بحث عن قناة") {
-            channelSearchInput.visibility =
-                if (channelSearchInput.visibility == android.view.View.VISIBLE) android.view.View.GONE
-                else android.view.View.VISIBLE
-            if (channelSearchInput.visibility == android.view.View.VISIBLE) channelSearchInput.requestFocus()
-            else channelSearchInput.text.clear()
-        }
-        page.addView(searchButton)
-        page.addView(channelSearchInput, LinearLayout.LayoutParams(-1, dp(44)))
-        channelList = ListView(this).apply { setBackgroundColor(Color.rgb(13, 20, 42)) }
-        page.addView(channelList, LinearLayout.LayoutParams(-1, dp(300)))
-
-        val nav = LinearLayout(this).apply {
+        val searchRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(5, 10, 35))
-                setStroke(dp(1), Color.rgb(80, 55, 160))
-                cornerRadius = dp(18).toFloat()
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val searchButton = Button(this).apply {
+            text = "🔍 بحث"
+            contentDescription = "البحث عن قناة"
+            setOnClickListener {
+                channelSearchInput.visibility =
+                    if (channelSearchInput.visibility == android.view.View.VISIBLE) android.view.View.GONE
+                    else android.view.View.VISIBLE
+                if (channelSearchInput.visibility == android.view.View.VISIBLE) {
+                    channelSearchInput.requestFocus()
+                } else {
+                    channelSearchInput.text.clear()
+                }
             }
         }
-        fun navAction(label: String, action: () -> Unit) {
-            val item = TextView(this).apply {
-                text = label
-                textSize = 11f
-                setTextColor(Color.rgb(220, 210, 255))
-                gravity = Gravity.CENTER
-                isClickable = true
-                isFocusable = true
-                setPadding(dp(3), dp(8), dp(3), dp(8))
-                setOnClickListener { action() }
-            }
-            nav.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
-        }
-        navAction("⌂\nالرئيسية") { scroll.smoothScrollTo(0, 0); status.text = "الصفحة الرئيسية" }
-        navAction("▤\nالقوائم") { restoreAllChannels(); channelList.requestFocus(); scroll.post { scroll.smoothScrollTo(0, channelList.top) } }
-        navAction("★\nالمفضلة") { showFavorites(); scroll.post { scroll.smoothScrollTo(0, channelList.top) } }
-        navAction("◷\nالسجل") { showHistory(); scroll.post { scroll.smoothScrollTo(0, channelList.top) } }
-        navAction("•••\nالمزيد") {
-            android.app.AlertDialog.Builder(this).setTitle("المزيد")
-                .setItems(arrayOf("حول التطبيق", "تحديث القوائم", "جلب سيرفرات Xtream")) { _, which ->
-                    when (which) {
-                        0 -> status.text = "IPTV Finder — اكتشاف وتشغيل قوائم IPTV."
-                        1 -> loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL })
-                        2 -> fetchXtreamSources()
-                    }
-                }.show()
-        }
-        page.addView(nav, LinearLayout.LayoutParams(-1, dp(58)).apply { setMargins(0, dp(12), 0, 0) })
-        scroll.addView(page)
-        setContentView(scroll)
+        searchRow.addView(searchButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
+        ))
+        searchRow.addView(channelSearchInput, LinearLayout.LayoutParams(0, dp(44), 1f))
+        root.addView(heading)
+        root.addView(serverRow)
+        root.addView(serverCheckStatus)
+        root.addView(usernameInput, LinearLayout.LayoutParams(-1, dp(46)))
+        root.addView(passwordInput, LinearLayout.LayoutParams(-1, dp(46)))
+        root.addView(xtreamButton)
+        root.addView(xtreamSourceRow)
+        root.addView(fetchSourceRow)
+        root.addView(playlistInput, LinearLayout.LayoutParams(-1, dp(46)))
+        root.addView(sourceRow)
+        root.addView(githubDiscoverButton, LinearLayout.LayoutParams(-1, dp(48)))
+        root.addView(checkChannelsButton, LinearLayout.LayoutParams(-1, dp(46)))
+        root.addView(status)
+        root.addView(playerView)
+        root.addView(searchRow)
+        root.addView(channelList, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
     }
 
     private fun fetchRemotePlaylistSources() {
