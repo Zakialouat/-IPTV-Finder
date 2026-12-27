@@ -191,6 +191,10 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(6), 0, 0)
             }
+            glyph.isClickable = false
+            glyph.isFocusable = false
+            caption.isClickable = false
+            caption.isFocusable = false
             card.addView(glyph)
             card.addView(caption)
             return card
@@ -216,13 +220,13 @@ class MainActivity : Activity() {
         page.addView(sectionTitle("الخدمات الرئيسية"))
         addTileRow(listOf(
             tile("⌕", "اكتشاف قوائم\nGitHub", intArrayOf(Color.rgb(105, 0, 210), Color.rgb(35, 10, 100))) { discoverGitHubPlaylists() },
-            tile("▤", "إضافة سيرفر\nيدوياً", intArrayOf(Color.rgb(0, 95, 210), Color.rgb(5, 25, 100))) { serverInput.requestFocus(); serverInput.setSelection(serverInput.text.length) },
+            tile("▤", "إضافة سيرفر\nيدوياً", intArrayOf(Color.rgb(0, 95, 210), Color.rgb(5, 25, 100))) { scroll.post { scroll.smoothScrollTo(0, serverInput.top); serverInput.requestFocus(); serverInput.setSelection(serverInput.text.length) } },
             tile("★", "المفضلة", intArrayOf(Color.rgb(105, 0, 180), Color.rgb(35, 10, 95))) { showFavorites() }
         ))
         addTileRow(listOf(
-            tile("⟳", "تحديث القوائم", intArrayOf(Color.rgb(0, 160, 150), Color.rgb(0, 55, 90))) { loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL }) },
-            tile("▷", "مشغل IPTV", intArrayOf(Color.rgb(205, 105, 0), Color.rgb(95, 35, 0))) { playerView.requestFocus() },
-            tile("ⓘ", "حول التطبيق", intArrayOf(Color.rgb(80, 150, 0), Color.rgb(15, 75, 20))) { status.text = "IPTV Finder — اكتشاف وتشغيل قوائم IPTV." }
+            tile("⟳", "تحديث القوائم", intArrayOf(Color.rgb(0, 160, 150), Color.rgb(0, 55, 90))) { loadPlaylist(playlistInput.text.toString().trim().ifBlank { PUBLIC_PLAYLIST_URL }); scroll.post { scroll.smoothScrollTo(0, channelList.top) } },
+            tile("▷", "مشغل IPTV", intArrayOf(Color.rgb(205, 105, 0), Color.rgb(95, 35, 0))) { scroll.post { scroll.smoothScrollTo(0, playerView.top); playerView.requestFocus() } },
+            tile("ⓘ", "حول التطبيق", intArrayOf(Color.rgb(80, 150, 0), Color.rgb(15, 75, 20))) { android.app.AlertDialog.Builder(this).setTitle("حول IPTV Finder").setMessage("تطبيق لاكتشاف قوائم M3U وإدارة مصادر Xtream وتشغيل القنوات التي تملك حق الوصول إليها.\n\nاضغط على قناة لتشغيلها، واضغط مطولاً لإضافتها أو إزالتها من المفضلة.").setPositiveButton("حسناً", null).show() }
         ))
 
         page.addView(sectionTitle("إعدادات Xtream Codes"))
