@@ -131,15 +131,21 @@ class MainActivity : Activity() {
         }
 
     private fun buildScreen() {
+        // Keep the layout close to the screen edges on compact phones, while
+        // retaining a little breathing room on tablets and wide displays.
+        val screenWidthDp = resources.configuration.screenWidthDp.coerceAtLeast(320)
+        val horizontalInsetDp = if (screenWidthDp >= 600) 12 else 4
+        val playerHeightDp = ((screenWidthDp - horizontalInsetDp * 2) * 9 / 16)
+            .coerceIn(150, 280)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
-            setPadding(16, 8, 16, 8)
+            setPadding(dp(horizontalInsetDp), dp(4), dp(horizontalInsetDp), dp(4))
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.rgb(3, 7, 25), Color.rgb(16, 16, 74), Color.rgb(7, 29, 53))
             ).apply {
-                cornerRadius = 28f
+                cornerRadius = dp(12).toFloat()
                 setStroke(2, Color.argb(85, 124, 103, 255))
             }
         }
@@ -253,7 +259,7 @@ class MainActivity : Activity() {
         }
         playerView = PlayerView(this).apply {
             useController = true
-            layoutParams = LinearLayout.LayoutParams(-1, dp(185))
+            layoutParams = LinearLayout.LayoutParams(-1, dp(playerHeightDp))
         }
         fullscreenButton = TextView(this).apply {
             text = "⛶"
@@ -439,8 +445,11 @@ class MainActivity : Activity() {
         } else {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             window.decorView.systemUiVisibility = 0
-            screenRoot.setPadding(dp(16), dp(8), dp(16), dp(8))
-            playerView.layoutParams = LinearLayout.LayoutParams(-1, dp(185))
+            val widthDp = resources.configuration.screenWidthDp.coerceAtLeast(320)
+            val insetDp = if (widthDp >= 600) 12 else 4
+            val adaptivePlayerHeight = ((widthDp - insetDp * 2) * 9 / 16).coerceIn(150, 280)
+            screenRoot.setPadding(dp(insetDp), dp(4), dp(insetDp), dp(4))
+            playerView.layoutParams = LinearLayout.LayoutParams(-1, dp(adaptivePlayerHeight))
             fullscreenHiddenViews.forEach { it.visibility = android.view.View.VISIBLE }
             fullscreenButton.text = "⛶"
             fullscreenButton.contentDescription = tr("تكبير الشاشة", "Enter fullscreen")
