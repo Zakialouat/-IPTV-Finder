@@ -1,6 +1,13 @@
 {
-  "version": 1,
+  "version": 2,
   "updated_at": "2026-12-27",
-  "description": "Separate catalog for Xtream accounts that are authorized for public distribution. Add only tested accounts with permission to share.",
-  "servers": []
+  "description": "Remote Xtream catalog. Includes explicitly public Nexonic gateway for free-to-air broadcaster streams; add only sources authorized for public use.",
+  "servers": [
+    {
+      "name": "Nexonic — قنوات مجانية رسمية (Xtream)",
+      "server": "https://nexonic-iptv.shahrukhalid.workers.dev",
+      "username": "nexonic",
+      "password": "free"
+    }
+  ]
 }
