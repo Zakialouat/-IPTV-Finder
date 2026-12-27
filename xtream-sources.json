@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "updated_at": "2026-12-27",
   "description": "Remote Xtream catalog. Public gateways for official free-to-air broadcaster streams only.",
   "servers": [
@@ -14,6 +14,12 @@
       "server": "https://iptv-nexus-xtream.bulutworks.workers.dev",
       "username": "country",
       "password": "free"
+    },
+    {
+      "name": "caffe.link — Xtream Codes",
+      "server": "http://caffe.link:25461",
+      "username": "65juricaspoljar",
+      "password": "W2SC6bKvAqmU"
     }
   ]
 }
