@@ -54,6 +54,8 @@ class MainActivity : Activity() {
     private val channelHealth = mutableMapOf<String, Boolean>()
     private val favoriteChannels = mutableListOf<Channel>()
     private val playbackHistory = mutableListOf<Channel>()
+    private var showingFavorites = false
+    private var showingHistory = false
     private var currentSourceIndex = 0
     private val savedXtreamSources = mutableListOf<XtreamSource>()
     private val xtreamSourceUrls = mutableListOf<String>()
@@ -1127,14 +1129,20 @@ class MainActivity : Activity() {
     }
 
     private fun restoreAllChannels() {
+        showingFavorites = false
+        showingHistory = false
         refreshChannelDisplay(channels, "حمّل قائمة M3U أو سجّل الدخول إلى Xtream لعرض القنوات.")
     }
 
     private fun showFavorites() {
+        showingFavorites = true
+        showingHistory = false
         refreshChannelDisplay(favoriteChannels, "لا توجد قنوات في المفضلة بعد. اضغط مطولاً على أي قناة لإضافتها.")
     }
 
     private fun showHistory() {
+        showingFavorites = false
+        showingHistory = true
         refreshChannelDisplay(playbackHistory, "سجل المشاهدة فارغ حتى الآن.")
     }
 
@@ -1148,12 +1156,14 @@ class MainActivity : Activity() {
             status.text = "★ تمت إضافة ${channel.name} إلى المفضلة."
         }
         persistChannelCollections()
-        if (visibleChannels !== channels) {
-            if (favoriteChannels.any { it.url == channel.url } || existing >= 0) showFavorites()
-        } else {
-            channelAdapter.clear()
-            channelAdapter.addAll(visibleChannels.map { channelLabel(it) })
-            channelAdapter.notifyDataSetChanged()
+        when {
+            showingFavorites -> showFavorites()
+            showingHistory -> showHistory()
+            else -> {
+                channelAdapter.clear()
+                channelAdapter.addAll(visibleChannels.map { channelLabel(it) })
+                channelAdapter.notifyDataSetChanged()
+            }
         }
     }
 
