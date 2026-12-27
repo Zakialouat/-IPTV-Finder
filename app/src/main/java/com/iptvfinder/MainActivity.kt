@@ -272,21 +272,51 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
         ))
         searchRow.addView(channelSearchInput, LinearLayout.LayoutParams(0, dp(44), 1f))
-        root.addView(heading)
-        root.addView(serverRow)
-        root.addView(serverCheckStatus)
-        root.addView(usernameInput, LinearLayout.LayoutParams(-1, dp(46)))
-        root.addView(passwordInput, LinearLayout.LayoutParams(-1, dp(46)))
-        root.addView(xtreamButton)
-        root.addView(xtreamSourceRow)
-        root.addView(fetchSourceRow)
-        root.addView(playlistInput, LinearLayout.LayoutParams(-1, dp(46)))
-        root.addView(sourceRow)
-        root.addView(githubDiscoverButton, LinearLayout.LayoutParams(-1, dp(48)))
-        root.addView(checkChannelsButton, LinearLayout.LayoutParams(-1, dp(46)))
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heading.gravity = Gravity.CENTER_VERTICAL
+        topBar.addView(heading, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val menuButton = TextView(this).apply {
+            text = "☰"
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = "فتح القائمة"
+            setPadding(dp(12), 0, dp(8), 0)
+            setOnClickListener {
+                val opening = menuPanel.visibility != android.view.View.VISIBLE
+                menuPanel.visibility = if (opening) android.view.View.VISIBLE else android.view.View.GONE
+                contentDescription = if (opening) "إغلاق القائمة" else "فتح القائمة"
+            }
+        }
+        topBar.addView(menuButton, LinearLayout.LayoutParams(dp(56), dp(48)))
+        val menuContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(serverRow)
+            addView(serverCheckStatus)
+            addView(usernameInput, LinearLayout.LayoutParams(-1, dp(46)))
+            addView(passwordInput, LinearLayout.LayoutParams(-1, dp(46)))
+            addView(xtreamButton)
+            addView(xtreamSourceRow)
+            addView(fetchSourceRow)
+            addView(playlistInput, LinearLayout.LayoutParams(-1, dp(46)))
+            addView(sourceRow)
+            addView(githubDiscoverButton, LinearLayout.LayoutParams(-1, dp(48)))
+            addView(checkChannelsButton, LinearLayout.LayoutParams(-1, dp(46)))
+            addView(searchRow)
+        }
+        val menuPanel = ScrollView(this).apply {
+            visibility = android.view.View.GONE
+            isFillViewport = true
+            setBackgroundColor(Color.rgb(12, 19, 43))
+            addView(menuContent)
+        }
+        root.addView(topBar)
+        root.addView(menuPanel, LinearLayout.LayoutParams(-1, dp(250)))
         root.addView(status)
         root.addView(playerView)
-        root.addView(searchRow)
         root.addView(channelList, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
