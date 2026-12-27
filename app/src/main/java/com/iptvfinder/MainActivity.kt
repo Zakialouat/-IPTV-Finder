@@ -75,9 +75,6 @@ class MainActivity : Activity() {
         loadSavedXtreamSources()
         loadChannelCollections()
         buildScreen()
-        // Refresh both remote catalogs whenever the app starts.
-        fetchXtreamSources()
-        fetchRemotePlaylistSources()
         player = ExoPlayer.Builder(this).build().also { exoPlayer ->
             playerView.player = exoPlayer
             exoPlayer.addListener(object : Player.Listener {
@@ -108,7 +105,11 @@ class MainActivity : Activity() {
         // Start with a public M3U playlist. Xtream accounts are loaded only
         // from user-authorized sources or credentials entered by the user.
         playlistInput.setText(PUBLIC_SOURCES[currentSourceIndex].second)
+        // Load the first playlist before optional catalog refreshes so a slow
+        // Xtream catalog cannot block the user's initial channel list.
         loadPlaylist(PUBLIC_SOURCES[currentSourceIndex].second)
+        fetchXtreamSources()
+        fetchRemotePlaylistSources()
     }
 
     private fun field(hintText: String, secret: Boolean = false): EditText =
@@ -765,22 +766,23 @@ class MainActivity : Activity() {
         }
         status.text = "جارٍ الاتصال بالسيرفر..."
         executor.execute {
+            var connection: HttpURLConnection? = null
             try {
                 val base = server.trimEnd('/')
                 val user = URLEncoder.encode(username, "UTF-8")
                 val pass = URLEncoder.encode(password, "UTF-8")
                 val apiUrl = "$base/player_api.php?username=$user&password=$pass&action=get_live_streams"
-                val connection = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
+                connection = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 20000
                     requestMethod = "GET"
+                    instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "IPTVFinder/1.0")
                 }
                 if (connection.responseCode !in 200..299) {
                     throw IllegalStateException("استجابة السيرفر: ${connection.responseCode}")
                 }
                 val body = connection.inputStream.bufferedReader().use { it.readText() }
-                connection.disconnect()
                 val json = JSONArray(body)
                 val parsed = mutableListOf<Channel>()
                 for (i in 0 until json.length()) {
@@ -809,11 +811,14 @@ class MainActivity : Activity() {
                         parsed.add(Channel(name, streamUrl, fallbackUrl))
                     }
                 }
+                if (parsed.isEmpty()) throw IllegalStateException("لم يُرجع السيرفر أي قنوات مباشرة.")
                 showChannels(parsed, "Xtream Codes")
             } catch (e: Exception) {
                 runOnUiThread {
                     status.text = "تعذر الاتصال: ${e.localizedMessage ?: "تحقق من بياناتك والسيرفر"}"
                 }
+            } finally {
+                connection?.disconnect()
             }
         }
     }
@@ -901,17 +906,25 @@ class MainActivity : Activity() {
         }
         status.text = "جارٍ تحميل القائمة..."
         executor.execute {
+            var connection: HttpURLConnection? = null
             try {
-                val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+                connection = (URL(address).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 20000
                     instanceFollowRedirects = true
+                    requestMethod = "GET"
                     setRequestProperty("User-Agent", "IPTVFinder/1.0")
+                    setRequestProperty("Accept", "application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*")
+                }
+                val responseCode = connection.responseCode
+                if (responseCode !in 200..299) {
+                    throw IllegalStateException("استجابة المصدر: HTTP $responseCode")
                 }
                 val parsed = mutableListOf<Channel>()
                 connection.inputStream.bufferedReader().useLines { lines ->
                     var name = "قناة بدون اسم"
                     lines.forEach { raw ->
+                        if (parsed.size >= 25000) return@forEach
                         val line = raw.trim()
                         if (line.startsWith("#EXTINF", ignoreCase = true)) {
                             name = line.substringAfterLast(",", "قناة بدون اسم").trim()
@@ -923,12 +936,16 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                connection.disconnect()
+                if (parsed.isEmpty()) {
+                    throw IllegalStateException("لم يعثر التطبيق على قنوات؛ تأكد أن الرابط يعيد ملف M3U صالحاً.")
+                }
                 showChannels(parsed, "M3U")
             } catch (e: Exception) {
                 runOnUiThread {
                     status.text = "تعذر تحميل القائمة: ${e.localizedMessage ?: "خطأ في الاتصال"}"
                 }
+            } finally {
+                connection?.disconnect()
             }
         }
     }
