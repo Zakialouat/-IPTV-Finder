@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
+import android.text.Editable
+import android.text.TextWatcher
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
@@ -58,6 +60,9 @@ class MainActivity : Activity() {
     private lateinit var usernameInput: EditText
     private lateinit var passwordInput: EditText
     private lateinit var channelList: ListView
+    private lateinit var channelSearchInput: EditText
+    private lateinit var channelAdapter: ArrayAdapter<String>
+    private val visibleChannels = mutableListOf<Channel>()
     private lateinit var status: TextView
     private lateinit var serverCheckStatus: TextView
     private val channels = mutableListOf<Channel>()
@@ -229,6 +234,38 @@ class MainActivity : Activity() {
         channelList = ListView(this).apply {
             setBackgroundColor(Color.rgb(28, 34, 44))
         }
+        channelSearchInput = field("ابحث عن قناة بالاسم").apply {
+            visibility = android.view.View.GONE
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    filterChannels(s?.toString().orEmpty())
+                }
+                override fun afterTextChanged(s: Editable?) {}
+            })
+        }
+        val searchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val searchButton = Button(this).apply {
+            text = "🔍 بحث"
+            contentDescription = "البحث عن قناة"
+            setOnClickListener {
+                channelSearchInput.visibility =
+                    if (channelSearchInput.visibility == android.view.View.VISIBLE) android.view.View.GONE
+                    else android.view.View.VISIBLE
+                if (channelSearchInput.visibility == android.view.View.VISIBLE) {
+                    channelSearchInput.requestFocus()
+                } else {
+                    channelSearchInput.text.clear()
+                }
+            }
+        }
+        searchRow.addView(searchButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
+        ))
+        searchRow.addView(channelSearchInput, LinearLayout.LayoutParams(0, dp(44), 1f))
         root.addView(heading)
         root.addView(serverRow)
         root.addView(serverCheckStatus)
@@ -241,6 +278,7 @@ class MainActivity : Activity() {
         root.addView(sourceRow)
         root.addView(status)
         root.addView(playerView)
+        root.addView(searchRow)
         root.addView(channelList, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
@@ -706,13 +744,37 @@ class MainActivity : Activity() {
         runOnUiThread {
             channels.clear()
             channels.addAll(parsed)
-            channelList.adapter = ArrayAdapter(
-                this, android.R.layout.simple_list_item_1, channels.map { it.name }
+            channelSearchInput.text.clear()
+            visibleChannels.clear()
+            visibleChannels.addAll(channels)
+            channelAdapter = ArrayAdapter(
+                this, android.R.layout.simple_list_item_1, visibleChannels.map { it.name }
             )
+            channelList.adapter = channelAdapter
             status.text = "مصدر $source: تم العثور على ${channels.size} قناة."
             channelList.setOnItemClickListener { _, _, position, _ ->
-                playChannel(channels[position])
+                if (position in visibleChannels.indices) playChannel(visibleChannels[position])
             }
+        }
+    }
+
+    private fun filterChannels(query: String) {
+        val normalized = query.trim()
+        visibleChannels.clear()
+        if (normalized.isBlank()) {
+            visibleChannels.addAll(channels)
+        } else {
+            visibleChannels.addAll(channels.filter { it.name.contains(normalized, ignoreCase = true) })
+        }
+        if (::channelAdapter.isInitialized) {
+            channelAdapter.clear()
+            channelAdapter.addAll(visibleChannels.map { it.name })
+            channelAdapter.notifyDataSetChanged()
+        }
+        status.text = if (normalized.isBlank()) {
+            "عدد القنوات: ${channels.size}"
+        } else {
+            "نتائج البحث: ${visibleChannels.size} من ${channels.size}"
         }
     }
 
